@@ -28,6 +28,8 @@ public sealed class ProcessedOperationConfiguration : IEntityTypeConfiguration<P
             .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
         builder.Property(e => e.RequestHash).Metadata
             .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
+        builder.Property(e => e.StatusCode).Metadata
+            .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
         builder.Property(e => e.ResponseBody).Metadata
             .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
         builder.Property(e => e.ResponseLocation).Metadata

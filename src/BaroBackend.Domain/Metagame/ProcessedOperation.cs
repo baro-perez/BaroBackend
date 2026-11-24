@@ -13,6 +13,7 @@ public sealed class ProcessedOperation
 
     public string RequestHash { get; private set; } = null!;
 
+    public int StatusCode { get; private set; }
     public string ResponseBody { get; private set; } = null!;
     public string? ResponseLocation { get; private set; } = null;
 
@@ -20,6 +21,7 @@ public sealed class ProcessedOperation
     public static ProcessedOperation Create(
         Guid id,
         Guid playerId,
+        int statusCode,
         string requestHash,
         object? responseDto,
         string? responseLocation = null)
@@ -29,15 +31,16 @@ public sealed class ProcessedOperation
         {
             Id = id,
             PlayerId = playerId,
+            StatusCode = statusCode,
             RequestHash = requestHash,
             ResponseBody = responseBody,
             ResponseLocation = responseLocation,
         };
     }
 
-    public static string CalculateRequestHash(string operationName, object? data)
+    public static string CalculateRequestHash(string operationName, object[]? operationParameters, object? data)
     {
-        var canonicalRequest = JsonSerializer.Serialize(new { operationName, data });
+        var canonicalRequest = JsonSerializer.Serialize(new { operationName, operationParameters, data });
 
         var bytes = SHA256.HashData(
             Encoding.UTF8.GetBytes(canonicalRequest));

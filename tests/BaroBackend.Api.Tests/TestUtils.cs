@@ -1,5 +1,6 @@
 ﻿using System.Net;
 
+using BaroBackend.Api.Metagame;
 using BaroBackend.Api.Metagame.EndpointDtos;
 
 namespace BaroBackend.Api.Tests;

@@ -129,6 +129,10 @@ namespace BaroBackend.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("response_location");
 
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
                     b.HasKey("Id", "PlayerId")
                         .HasName("pk_processed_operations");
 

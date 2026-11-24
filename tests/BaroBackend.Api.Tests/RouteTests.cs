@@ -1,4 +1,6 @@
-﻿namespace BaroBackend.Api.Tests;
+﻿using BaroBackend.Api.Metagame;
+
+namespace BaroBackend.Api.Tests;
 
 [Collection("api")]
 public sealed class RouteTests()
