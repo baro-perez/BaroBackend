@@ -9,7 +9,7 @@ public sealed class StoredResult(
     {
         var response = httpContext.Response;
         response.StatusCode = operation.StatusCode;
-        response.Headers[IdempotencyHelpers.IdempotencyReplayed] = "true";
+        response.Headers[IdempotencyHelpers.IdempotentReplayed] = "true";
 
         if (operation.ResponseLocation is not null)
         {

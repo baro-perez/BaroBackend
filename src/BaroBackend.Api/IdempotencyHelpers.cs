@@ -1,6 +1,5 @@
 using System.Net;
 
-using BaroBackend.Api.Metagame.EndpointDtos;
 using BaroBackend.Domain.Metagame;
 using BaroBackend.Infrastructure.Persistence.Configurations;
 
@@ -12,7 +11,9 @@ namespace BaroBackend.Api;
 
 public static class IdempotencyHelpers
 {
-    public const string IdempotencyReplayed = "Idempotent-Replayed";
+    public const string IdempotentReplayed = "Idempotent-Replayed";
+    public const string IdempotentKey = "Idempotent-Key";
+
     public static ProcessedOperation CreateOperation<TRequestDto, TResponseDto>(
         IdempotencyContext<TRequestDto> context,
         int statusCode,
@@ -20,13 +21,10 @@ public static class IdempotencyHelpers
         string? responseLocation = null)
     {
         return ProcessedOperation.Create(
-            context.Request.IdempotencyKey,
+            context.IdempotencyKey,
             context.PlayerId,
             statusCode,
-            ProcessedOperation.CalculateRequestHash(
-                context.OperationName,
-                context.OperationParameters,
-                context.Request.Data),
+            context.CalculateHash(),
             response,
             responseLocation);
     }
@@ -129,7 +127,7 @@ public static class IdempotencyHelpers
         var oldOp = await context.Db.ProcessedOperations
             .AsNoTracking()
             .FirstOrDefaultAsync(op =>
-                op.Id == context.Request.IdempotencyKey &&
+                op.Id == context.IdempotencyKey &&
                 op.PlayerId == context.PlayerId,
                 ct);
 
@@ -139,11 +137,7 @@ public static class IdempotencyHelpers
             return null;
         }
 
-        var hash = ProcessedOperation.CalculateRequestHash(
-            context.OperationName,
-            context.OperationParameters,
-            context.Request.Data);
-
+        var hash = context.CalculateHash();
         if (oldOp.RequestHash != hash)
         {
             throw new ApiException(ApiErrorCode.IdempotencyError,
@@ -152,5 +146,13 @@ public static class IdempotencyHelpers
         }
 
         return oldOp;
+    }
+
+    public static string CalculateHash<TRequestDto>(this IdempotencyContext<TRequestDto> context)
+    {
+        return ProcessedOperation.CalculateRequestHash(
+            context.OperationName,
+            context.OperationParameters,
+            context.Request);
     }
 }

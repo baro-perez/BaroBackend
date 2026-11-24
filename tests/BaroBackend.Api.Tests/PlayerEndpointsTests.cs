@@ -19,9 +19,10 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
     public async Task PostPlayer_NewPlayer_ReturnsPlayerAndCanBeFetched()
     {
         var name = TestUtils.UniquePlayerName();
-        using var response = await client.PostAsJsonAsync(
+        using var response = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.FullCreatePlayerRoute,
-            RequestDto.Create(Guid.CreateVersion7(), new CreatePlayerDto(name)));
+            new CreatePlayerDto(name),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(response, HttpStatusCode.Created);
 
         var location = response.Headers.Location;
@@ -36,9 +37,10 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
     public async Task PostPlayer_NewPlayer_ShortNameRejected()
     {
         var name = "bo";
-        using var response = await client.PostAsJsonAsync(
+        using var response = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.FullCreatePlayerRoute, 
-            RequestDto.Create(Guid.CreateVersion7(), new CreatePlayerDto(name)));
+            new CreatePlayerDto(name),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(response, HttpStatusCode.BadRequest);
     }
 
@@ -46,9 +48,10 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
     public async Task PostPlayer_NewPlayer_LongNameRejected()
     {
         var name = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
-        using var response = await client.PostAsJsonAsync(
+        using var response = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.FullCreatePlayerRoute,
-            RequestDto.Create(Guid.CreateVersion7(), new CreatePlayerDto(name)));
+            new CreatePlayerDto(name),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(response, HttpStatusCode.BadRequest);
     }
 
@@ -58,13 +61,15 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
     [InlineData("car", "CAR")]
     public async Task PostPlayer_DuplicatePlayer_Fails(string name1, string name2)
     {
-        using var response1 = await client.PostAsJsonAsync(
+        using var response1 = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.FullCreatePlayerRoute,
-            RequestDto.Create(Guid.CreateVersion7(), new CreatePlayerDto(name1)));
+            new CreatePlayerDto(name1),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(response1, HttpStatusCode.Created);
-        using var response2 = await client.PostAsJsonAsync(
+        using var response2 = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.FullCreatePlayerRoute,
-            RequestDto.Create(Guid.CreateVersion7(), new CreatePlayerDto(name2)));
+            new CreatePlayerDto(name2),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(response2, HttpStatusCode.Conflict);
     }
 
@@ -74,14 +79,16 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         var player1 = await TestUtils.CreatePlayer(client);
         var player2 = await TestUtils.CreatePlayer(client);
 
-        using var responseModifyPlayer1 = await client.PostAsJsonAsync(
+        using var responseModifyPlayer1 = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player1.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, 100)));
+            new ResourceAndAmountDto(CurrencyA, 100),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyPlayer1, HttpStatusCode.OK);
 
-        using var responseModifyPlayer2 = await client.PostAsJsonAsync(
+        using var responseModifyPlayer2 = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player2.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, 50)));
+            new ResourceAndAmountDto(CurrencyA, 50),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyPlayer2, HttpStatusCode.OK);
 
         var resourceAmounts1 = await client.GetFromJsonAsync<ResourceAndAmountDto[]>(
@@ -106,9 +113,10 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         var amount = 100;
         var player = await TestUtils.CreatePlayer(client);
 
-        using var responseModify = await client.PostAsJsonAsync(
+        using var responseModify = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, amount)));
+            new ResourceAndAmountDto(CurrencyA, amount),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModify, HttpStatusCode.OK);
 
         var resourceAmounts = await client.GetFromJsonAsync<ResourceAndAmountDto[]>(
@@ -129,14 +137,16 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         var expected = a + b;
         var player = await TestUtils.CreatePlayer(client);
 
-        using var responseModifyA = await client.PostAsJsonAsync(
+        using var responseModifyA = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, a)));
+            new ResourceAndAmountDto(CurrencyA, a),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyA, HttpStatusCode.OK);
 
-        using var responseModifyB = await client.PostAsJsonAsync(
+        using var responseModifyB = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, b)));
+            new ResourceAndAmountDto(CurrencyA, b),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyB, HttpStatusCode.OK);
 
         var resourceAmounts = await client.GetFromJsonAsync<ResourceAndAmountDto[]>(
@@ -156,14 +166,16 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         Assert.True(b > a, "b > a");
         var player = await TestUtils.CreatePlayer(client);
 
-        using var responseModifyA = await client.PostAsJsonAsync(
+        using var responseModifyA = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, a)));
+            new ResourceAndAmountDto(CurrencyA, a),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyA, HttpStatusCode.OK);
 
-        using var responseModifyB = await client.PostAsJsonAsync(
+        using var responseModifyB = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, -b)));
+            new ResourceAndAmountDto(CurrencyA, -b),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyB, HttpStatusCode.BadRequest);
 
         var resourceAmounts = await client.GetFromJsonAsync<ResourceAndAmountDto[]>(
@@ -187,9 +199,10 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
 
         foreach (var v in new[] { a, b, c, d, e })
         {
-            using var responseModify = await client.PostAsJsonAsync(
+            using var responseModify = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
-                RequestDto.Create(Guid.CreateVersion7(), new ResourceAndAmountDto(CurrencyA, v)));
+            new ResourceAndAmountDto(CurrencyA, v),
+            TestUtils.CreateIdempotentKeyHeaders());
             await TestUtils.AssertStatusAsync(responseModify, HttpStatusCode.OK);
         }
 

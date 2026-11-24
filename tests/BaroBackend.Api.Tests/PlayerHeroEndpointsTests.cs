@@ -27,9 +27,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
 
     private async Task GrantHero(PlayerDto player, string heroId, int level = 1)
     {
-        using var response = await client.PostAsJsonAsync(
+        using var response = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new PlayerHeroDto(heroId, level)));
+                new PlayerHeroDto(heroId, level),
+                TestUtils.CreateIdempotentKeyHeaders());
     }
 
     [Fact]
@@ -37,9 +38,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
     {
         var player = await TestUtils.CreatePlayer(client);
 
-        using var heroResponse = await client.PostAsJsonAsync(
+        using var heroResponse = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new PlayerHeroDto(Hero1Id, 2)));
+            new PlayerHeroDto(Hero1Id, 2),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.Created);
         var location = heroResponse.Headers.Location;
         Assert.NotNull(location);
@@ -56,9 +58,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         var player = await TestUtils.CreatePlayer(client);
 
         const string NotHero1Id = "not_" + Hero1Id;
-        var heroResponse = await client.PostAsJsonAsync(
+        var heroResponse = await client.PostAsJsonAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
-            RequestDto.Create(Guid.CreateVersion7(), new PlayerHeroDto(NotHero1Id, 2)));
+            new PlayerHeroDto(NotHero1Id, 2),
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.BadRequest);
     }
 
@@ -73,9 +76,9 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         Assert.NotNull(cost);
         await TestUtils.GrantCostToPlayer(client, player, cost);
 
-        using var heroResponse = await client.PostAsJsonAsync(
+        using var heroResponse = await client.PostAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id),
-            new RequestDto(Guid.CreateVersion7()));
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.Created);
 
         var location = heroResponse.Headers.Location;
@@ -100,9 +103,9 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
     public async Task PostBuyUnlockHero_WithoutResources_Fails()
     {
         var player = await TestUtils.CreatePlayer(client);
-        using var heroResponse = await client.PostAsJsonAsync(
+        using var heroResponse = await client.PostAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id),
-            new RequestDto(Guid.CreateVersion7()));
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.UnprocessableContent);
     }
 
@@ -119,9 +122,9 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         Assert.NotNull(cost);
         await TestUtils.GrantCostToPlayer(client, player, cost);
 
-        using var heroResponse = await client.PostAsJsonAsync(
+        using var heroResponse = await client.PostAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id),
-            new RequestDto(Guid.CreateVersion7()));
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.OK);
 
         using var result = await client.GetAsync(PlayerEndpoints.ResolvePlayerHeroRoute(player.Id, Hero1Id));
@@ -152,9 +155,9 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         var cost = heroCatalog?.GetHeroById(Hero1Id)?.GetUnlockCost();
         await TestUtils.GrantCostToPlayer(client, player, cost);
 
-        using var heroResponse = await client.PostAsJsonAsync(
+        using var heroResponse = await client.PostAsyncWithHeaders(
             PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id),
-                new RequestDto(Guid.CreateVersion7()));
+            TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.UnprocessableContent);
     }
 
@@ -220,8 +223,8 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
             async _ => 
             {
                 await gate.Task;
-                return await client.PostAsJsonAsync(levelUpUri,
-                    new RequestDto(Guid.CreateVersion7()));
+                return await client.PostAsyncWithHeaders(levelUpUri,
+                    TestUtils.CreateIdempotentKeyHeaders());
             })
             .ToList();
         gate.SetResult();

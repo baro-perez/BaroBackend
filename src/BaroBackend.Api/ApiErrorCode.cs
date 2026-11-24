@@ -4,5 +4,7 @@ public enum ApiErrorCode
 {
     PlayerNameNotUnique,
     IdempotencyError,
-    RequestDataIsNull
+    RequestDataIsNull,
+    IdempotencyKeyMissing,
+    IdempotencyPlayerMissing
 }

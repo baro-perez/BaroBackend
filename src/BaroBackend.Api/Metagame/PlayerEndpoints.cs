@@ -170,23 +170,24 @@ public static class PlayerEndpoints
     }
 
     private static async Task<IResult> CreatePlayer(
-        [FromBody] RequestDto<CreatePlayerDto> request,
+        [FromBody] CreatePlayerDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] BaroDbContext db,
         [FromServices] TimeProvider time,
         [FromServices] LinkGenerator linkGenerator,
         HttpContext httpContext,
         CancellationToken ct)
     {
-        if (request.Data is null)
+        if (request is null)
         {
             throw new ApiException(ApiErrorCode.RequestDataIsNull, "Request data is null");
         }
 
         var now = time.GetUtcNow();
-        var newPlayer = Player.Create(request.Data.Name, now);
+        var newPlayer = Player.Create(request.Name, now);
 
         var context = IdempotencyContext.Create(
-            db, request, newPlayer.Id, nameof(CreatePlayer), null);
+            db, idempotentKey, newPlayer.Id, request, nameof(CreatePlayer), null);
         var prevResult = await context.FindPreviousOperation(ct);
         if (prevResult is not null)
         {
@@ -209,7 +210,7 @@ public static class PlayerEndpoints
         {
             throw new ApiException(
                 ApiErrorCode.PlayerNameNotUnique,
-                $"A player named '{request.Data.Name}' already exists.",
+                $"A player named '{request.Name}' already exists.",
                 System.Net.HttpStatusCode.Conflict);
         }
     }
@@ -310,19 +311,20 @@ public static class PlayerEndpoints
 
     private static async Task<IResult> DevModifyResourceByDelta(
         [FromRoute] Guid playerId,
-        [FromBody] RequestDto<ResourceAndAmountDto> request,
+        [FromBody] ResourceAndAmountDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] BaroDbContext db,
         [FromServices] IResourceCatalogProvider resourceCatalogProvider,
         [FromServices] TimeProvider time,
         CancellationToken ct)
     {
-        if (request.Data is null)
+        if (request is null)
         {
             throw new ApiException(ApiErrorCode.RequestDataIsNull, "Request data is null");
         }
 
         var context = IdempotencyContext.Create(
-            db, request, playerId,
+            db, idempotentKey, playerId, request,
             nameof(DevModifyResourceByDelta), [playerId]);
         var prevResult = await context.FindPreviousOperation(ct);
         if (prevResult is not null)
@@ -340,8 +342,8 @@ public static class PlayerEndpoints
 
         var now = time.GetUtcNow();
         var resourceCatalog = resourceCatalogProvider.GetObject();
-        var ledgerEntry = player.ApplyResourceDelta(request.Data.ResourceId,
-            request.Data.Amount, now, resourceCatalog, DevToolContext);
+        var ledgerEntry = player.ApplyResourceDelta(request.ResourceId,
+            request.Amount, now, resourceCatalog, DevToolContext);
 
         db.LedgerEntries.Add(ledgerEntry);
 
@@ -352,7 +354,7 @@ public static class PlayerEndpoints
     private static async Task<IResult> UnlockHero(
         [FromRoute] Guid playerId,
         [FromRoute] string heroId,
-        [FromBody] RequestDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
         [FromServices] IResourceCatalogProvider resourceCatalogProvider,
         [FromServices] TimeProvider time,
@@ -362,7 +364,7 @@ public static class PlayerEndpoints
         CancellationToken ct)
     {
         var context = IdempotencyContext.Create(
-            db, request.AsGeneric(), playerId,
+            db, idempotentKey, playerId,
             nameof(UnlockHero), [playerId, heroId]);
         var prevResult = await context.FindPreviousOperation(ct);
         if (prevResult is not null)
@@ -423,7 +425,7 @@ public static class PlayerEndpoints
     private static async Task<IResult> LevelUpHero(
         [FromRoute] Guid playerId,
         [FromRoute] string heroId,
-        [FromBody] RequestDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
         [FromServices] IResourceCatalogProvider resourceCatalogProvider,
         [FromServices] TimeProvider time,
@@ -431,7 +433,7 @@ public static class PlayerEndpoints
         CancellationToken ct)
     {
         var context = IdempotencyContext.Create(
-            db, request.AsGeneric(), playerId,
+            db, idempotentKey, playerId,
             nameof(LevelUpHero), [playerId, heroId]);
         var prevResult = await context.FindPreviousOperation(ct);
         if (prevResult is not null)
@@ -483,7 +485,8 @@ public static class PlayerEndpoints
 
     private static async Task<IResult> DevUnlockOneHero(
         [FromRoute] Guid playerId,
-        [FromBody] RequestDto<PlayerHeroDto> request,
+        [FromBody] PlayerHeroDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] BaroDbContext db,
         [FromServices] TimeProvider time,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
@@ -491,13 +494,13 @@ public static class PlayerEndpoints
         HttpContext httpContext,
         CancellationToken ct)
     {
-        if (request.Data is null)
+        if (request is null)
         {
             throw new ApiException(ApiErrorCode.RequestDataIsNull, "Request data is null");
         }
 
         var context = IdempotencyContext.Create(
-            db, request, playerId,
+            db, idempotentKey, playerId, request,
             nameof(DevUnlockOneHero), [playerId]);
         var prevResult = await context.FindPreviousOperation(ct);
         if (prevResult is not null)
@@ -513,24 +516,24 @@ public static class PlayerEndpoints
             return Results.NotFound($"Player {playerId} doesn't exist");
         }
 
-        if (request.Data.Level <= 0)
+        if (request.Level <= 0)
         {
             return Results.BadRequest($"Hero unlock level must be greater than 0");
         }
 
-        if (player.Heroes.Any(h => h.HeroId == request.Data.HeroId))
+        if (player.Heroes.Any(h => h.HeroId == request.HeroId))
         {
-            return Results.Conflict($"Player already had hero '{request.Data.HeroId}'.");
+            return Results.Conflict($"Player already had hero '{request.HeroId}'.");
         }
 
         var heroCatalog = heroCatalogProvider.GetObject();
-        if (!heroCatalog.HeroIdIsValid(request.Data.HeroId))
+        if (!heroCatalog.HeroIdIsValid(request.HeroId))
         {
-            return Results.BadRequest($"Requesting an unlock for non-existent hero: '{request.Data.HeroId}'.");
+            return Results.BadRequest($"Requesting an unlock for non-existent hero: '{request.HeroId}'.");
         }
 
         var levelUpHeroResult = player.DevUnlockHero(
-            request.Data.HeroId, request.Data.Level, heroCatalog, time.GetUtcNow());
+            request.HeroId, request.Level, heroCatalog, time.GetUtcNow());
 
         db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
 
@@ -544,14 +547,14 @@ public static class PlayerEndpoints
 
     private static async Task<IResult> DevUnlockAllHeroes(
         [FromRoute] Guid playerId,
-        [FromBody] RequestDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] BaroDbContext db,
         [FromServices] TimeProvider time,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
         CancellationToken ct)
     {
         var context = IdempotencyContext.Create(
-            db, request.AsGeneric(), playerId,
+            db, idempotentKey, playerId,
             nameof(DevUnlockAllHeroes), [playerId]);
         var prevResult = await context.FindPreviousOperation(ct);
         if (prevResult is not null)
