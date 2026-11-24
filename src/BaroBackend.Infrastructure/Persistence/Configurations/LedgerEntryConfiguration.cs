@@ -6,11 +6,13 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BaroBackend.Infrastructure.Persistence.Configurations;
 
-internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEntry>
+public sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEntry>
 {
+    public const string TableName = "ledger_entries";
+
     public void Configure(EntityTypeBuilder<LedgerEntry> builder)
     {
-        builder.ToTable("ledger_entries");
+        builder.ToTable(TableName);
         builder.HasKey(e => e.Id);
         builder.Property(e => e.ItemId).HasMaxLength(64);
         builder.Property(e => e.Reason).HasMaxLength(64);

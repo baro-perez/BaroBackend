@@ -24,46 +24,21 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
     private const string Hero1Id = "hero1";
     private const string CurrencyA = "currency_a";
 
-    /// <summary>
-    /// Helper
-    /// </summary>
-    public async Task<PlayerDto> CreatePlayer(string name)
-    {
-        using var playerResponse = await client.PostAsJsonAsync(PlayerEndpoints.BasePath, new CreatePlayerDto(name));
-        var player = await playerResponse.Content.ReadFromJsonAsync<PlayerDto>();
-        Assert.NotNull(player);
-        return player;
-    }
-
-    /// <summary>
-    /// Helper
-    /// </summary>
-    private async Task GrantCostToPlayer(PlayerDto player, Domain.Metagame.Data.Cost? cost)
-    {
-        Assert.NotNull(cost);
-        foreach (var resource in cost.Resources)
-        {
-            using var response = await client.PostAsJsonAsync(
-                PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
-                new ResourceAndAmountDto(resource.ResourceId, resource.Amount));
-        }
-    }
-
     private async Task GrantHero(PlayerDto player, string heroId, int level = 1)
     {
         using var response = await client.PostAsJsonAsync(
             PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
-            new PlayerHeroDto(heroId, level));
+            RequestDto.Create(Guid.CreateVersion7(), new PlayerHeroDto(heroId, level)));
     }
 
     [Fact]
     public async Task PostDevUnlockHero_ExistingHero_HeroIsCreatedAtLocation()
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
+        var player = await TestUtils.CreatePlayer(client);
 
         using var heroResponse = await client.PostAsJsonAsync(
             PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
-            new PlayerHeroDto(Hero1Id, 2));
+            RequestDto.Create(Guid.CreateVersion7(), new PlayerHeroDto(Hero1Id, 2)));
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.Created);
         var location = heroResponse.Headers.Location;
         Assert.NotNull(location);
@@ -77,28 +52,29 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
     [Fact]
     public async Task PostDevUnlockHero_NonExistingHero_HeroIsCreatedAtLocation()
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
+        var player = await TestUtils.CreatePlayer(client);
 
         const string NotHero1Id = "not_" + Hero1Id;
         var heroResponse = await client.PostAsJsonAsync(
             PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
-            new PlayerHeroDto(NotHero1Id, 2));
+            RequestDto.Create(Guid.CreateVersion7(), new PlayerHeroDto(NotHero1Id, 2)));
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.BadRequest);
     }
 
     [Fact]
     public async Task PostBuyUnlockHero_WithResources_HeroIsCreatedAtLocation()
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
+        var player = await TestUtils.CreatePlayer(client);
 
         // Grant unlock cost
         Assert.NotNull(heroCatalog);
         var cost = heroCatalog.GetHeroById(Hero1Id)?.GetUnlockCost();
         Assert.NotNull(cost);
-        await GrantCostToPlayer(player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost);
 
-        using var heroResponse = await client.PostAsync(
-            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id), null);
+        using var heroResponse = await client.PostAsJsonAsync(
+            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id),
+            new RequestDto(Guid.CreateVersion7()));
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.Created);
 
         var location = heroResponse.Headers.Location;
@@ -122,16 +98,17 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
     [Fact]
     public async Task PostBuyUnlockHero_WithoutResources_Fails()
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
-        using var heroResponse = await client.PostAsync(
-            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id), null);
+        var player = await TestUtils.CreatePlayer(client);
+        using var heroResponse = await client.PostAsJsonAsync(
+            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id),
+            new RequestDto(Guid.CreateVersion7()));
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.UnprocessableContent);
     }
 
     [Fact]
     public async Task PostLevelUpHero_WithResources_Succeeds()
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
+        var player = await TestUtils.CreatePlayer(client);
         const int currentLevel = 3;
         await GrantHero(player, Hero1Id, currentLevel);
 
@@ -139,10 +116,11 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         Assert.NotNull(heroCatalog);
         var cost = heroCatalog?.GetHeroById(Hero1Id)?.GetLevelUpCost(currentLevel);
         Assert.NotNull(cost);
-        await GrantCostToPlayer(player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost);
 
-        using var heroResponse = await client.PostAsync(
-            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id), null);
+        using var heroResponse = await client.PostAsJsonAsync(
+            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id),
+            new RequestDto(Guid.CreateVersion7()));
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.OK);
 
         using var result = await client.GetAsync(PlayerEndpoints.ResolvePlayerHeroRoute(player.Id, Hero1Id));
@@ -164,24 +142,25 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
     [Fact]
     public async Task PostBuyLevelUpHero_WithoutResources_Fails()
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
+        var player = await TestUtils.CreatePlayer(client);
         const int currentLevel = 3;
         await GrantHero(player, Hero1Id, currentLevel);
 
         // Grant unlock cost instead of level up cost, which is lower
         Assert.NotNull(heroCatalog);
         var cost = heroCatalog?.GetHeroById(Hero1Id)?.GetUnlockCost();
-        await GrantCostToPlayer(player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost);
 
-        using var heroResponse = await client.PostAsync(
-            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id), null);
+        using var heroResponse = await client.PostAsJsonAsync(
+            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id),
+                new RequestDto(Guid.CreateVersion7()));
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.UnprocessableContent);
     }
 
     [Fact]
     public async Task PostLevelUpHero_ConcurrentLevelUpDeterministic_Throws()
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
+        var player = await TestUtils.CreatePlayer(client);
         const int currentLevel = 3;
         await GrantHero(player, Hero1Id, currentLevel);
 
@@ -189,7 +168,7 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         Assert.NotNull(heroCatalog);
         Assert.NotNull(resourceCatalog);
         var cost = heroCatalog.GetHeroById(Hero1Id)?.GetLevelUpCost(currentLevel);
-        await GrantCostToPlayer(player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost);
 
         using var scopeA = factory.Services.CreateScope();
         using var scopeB = factory.Services.CreateScope();
@@ -225,14 +204,14 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
 
     private async Task PostLevelUpHero_ConcurrentLevelUp_Throws_Implementation(int concurrentTasks)
     {
-        var player = await CreatePlayer(TestUtils.UniquePlayerName());
+        var player = await TestUtils.CreatePlayer(client);
         const int currentLevel = 3;
         await GrantHero(player, Hero1Id, currentLevel);
 
         // Grant level up cost
         Assert.NotNull(heroCatalog);
         var cost = heroCatalog?.GetHeroById(Hero1Id)?.GetLevelUpCost(currentLevel);
-        await GrantCostToPlayer(player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost);
 
         var levelUpUri = PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -240,7 +219,8 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
             async _ => 
             {
                 await gate.Task;
-                return await client.PostAsync(levelUpUri, null);
+                return await client.PostAsJsonAsync(levelUpUri,
+                    new RequestDto(Guid.CreateVersion7()));
             })
             .ToList();
         gate.SetResult();

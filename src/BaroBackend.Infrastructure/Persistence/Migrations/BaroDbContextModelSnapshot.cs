@@ -105,6 +105,39 @@ namespace BaroBackend.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BaroBackend.Domain.Metagame.ProcessedOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("ResponseBody")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("response_body");
+
+                    b.Property<string>("ResponseLocation")
+                        .HasColumnType("text")
+                        .HasColumnName("response_location");
+
+                    b.HasKey("Id", "PlayerId")
+                        .HasName("pk_processed_operations");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_processed_operations_player_id");
+
+                    b.ToTable("processed_operations", (string)null);
+                });
+
             modelBuilder.Entity("BaroBackend.Domain.Metagame.LedgerEntry", b =>
                 {
                     b.HasOne("BaroBackend.Domain.Metagame.Player", null)
@@ -161,21 +194,31 @@ namespace BaroBackend.Infrastructure.Persistence.Migrations
                                 .HasColumnName("amount");
 
                             b1.HasKey("PlayerId", "ResourceId")
-                                .HasName("pk_resource_balances");
+                                .HasName("pk_player_resources");
 
-                            b1.ToTable("resource_balances", null, t =>
+                            b1.ToTable("player_resources", null, t =>
                                 {
                                     t.HasCheckConstraint("ck_resource_balances_amount_non_negative", "amount >= 0");
                                 });
 
                             b1.WithOwner()
                                 .HasForeignKey("PlayerId")
-                                .HasConstraintName("fk_resource_balances_players_player_id");
+                                .HasConstraintName("fk_player_resources_players_player_id");
                         });
 
                     b.Navigation("Balances");
 
                     b.Navigation("Heroes");
+                });
+
+            modelBuilder.Entity("BaroBackend.Domain.Metagame.ProcessedOperation", b =>
+                {
+                    b.HasOne("BaroBackend.Domain.Metagame.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_processed_operations_players_player_id");
                 });
 #pragma warning restore 612, 618
         }

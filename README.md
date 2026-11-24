@@ -44,3 +44,4 @@ This is a (maybe non-exhaustive) log of the technologies used in this project
 - Endpoints to unlock and level up heroes
 - Tests for above
 - Optimisitc concurrency for Player, tested
+- Duplicated operation concurrency system with idempotency keys and operation record

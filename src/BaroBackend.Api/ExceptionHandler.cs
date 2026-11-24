@@ -10,6 +10,7 @@ public class ExceptionHandler<T>(
     IExceptionHandler
     where T : Exception
 {
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext context,
         Exception exception,
@@ -20,7 +21,7 @@ public class ExceptionHandler<T>(
             return false;
         }
 
-        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        context.Response.StatusCode = GetGetStatusCode(exception);
 
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
@@ -29,14 +30,19 @@ public class ExceptionHandler<T>(
             ProblemDetails = CreateDetails(exception)
         });
     }
+    public virtual int GetGetStatusCode(Exception exception)
+    {
+        return StatusCodes.Status400BadRequest;
+    }
 
     public virtual ProblemDetails CreateDetails(Exception exception)
     {
         return new ProblemDetails
         {
             Status = StatusCodes.Status400BadRequest,
-            Title = nameof(DomainException),
-            Detail = exception.Message
+            Title = exception.GetType().Name,
+            // Don't expose the message (can reveal internals)
+            Detail = exception.GetType().Name
         };
     }
 }

@@ -1,3 +1,13 @@
-﻿namespace BaroBackend.Domain.Common;
+﻿using System.Net;
 
-public class DomainException(string message) : Exception(message);
+namespace BaroBackend.Domain.Common;
+
+public class DomainException(
+    DomainErrorCode errorCode, 
+    string message,
+    HttpStatusCode statusCode = HttpStatusCode.BadRequest)
+    : Exception(message)
+{
+    public DomainErrorCode ErrorCode => errorCode;
+    public HttpStatusCode StatusCode => statusCode;
+}

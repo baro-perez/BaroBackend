@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Net;
 
 using BaroBackend.Domain.Common;
 using BaroBackend.Domain.Metagame.Data;
@@ -28,7 +29,9 @@ public sealed class Player
         name = name?.Trim() ?? "";
         if (name.Length is < 3 or > 32)
         {
-            throw new DomainException("Name must be between 3 and 32 characters.");
+            throw new DomainException(
+                DomainErrorCode.NameConstraint,
+                "Name must be between 3 and 32 characters.");
         }
 
         return new Player
@@ -63,12 +66,16 @@ public sealed class Player
     {
         if (delta == 0)
         {
-            throw new DomainException("Delta cannot be zero.");
+            throw new DomainException(
+                DomainErrorCode.DeltaIsZero, 
+                $"Delta cannot be zero for resource {resourceId}");
         }
 
         if (!resourceCatalog.ResourceIdIsValid(resourceId))
         {
-            throw new DomainException("Delta cannot be zero.");
+            throw new DomainException(
+                DomainErrorCode.ResourceIdNotValid, 
+                $"Invalid resource id: {resourceId}");
         }
 
         var balance = balances.FirstOrDefault(b => b.ResourceId == resourceId);
@@ -76,7 +83,9 @@ public sealed class Player
         var newAmount = checked(currentAmount + delta);
         if (newAmount < 0)
         {
-            throw new DomainException($"Insufficient {resourceId}: have {currentAmount}, need {-delta}.");
+            throw new DomainException(
+                DomainErrorCode.InsufficientFunds,
+                $"Insufficient {resourceId}: have {currentAmount}, need {-delta}. Context: {context}");
         }
 
         if (balance is null)
@@ -104,16 +113,23 @@ public sealed class Player
     {
         if (level <= 0)
         {
-            throw new DomainException($"Can't unlock at level 0, hero levels start at 1");
+            throw new DomainException(
+                DomainErrorCode.InvalidHeroLevel,
+                $"Can't unlock at level 0, hero levels start at 1");
         }
         if (heroes.Any(h => h.HeroId == heroId))
         {
-            throw new DomainException($"Player already had hero '{heroId}'.");
+            throw new DomainException(
+                DomainErrorCode.AlreadyUnlockedHero,
+                $"Player already had hero '{heroId}'.",
+                HttpStatusCode.Conflict);
         }
 
         if (!heroCatalog.HeroIdIsValid(heroId))
         {
-            throw new DomainException($"Requesting an unlock for non-existent hero: '{heroId}'.");
+            throw new DomainException(
+                DomainErrorCode.HeroIdNotValid,
+                $"Requesting an unlock for non-existent hero: '{heroId}'.");
         }
 
         var hero = new PlayerHero(heroId, level);
@@ -131,13 +147,18 @@ public sealed class Player
     {
         if (heroes.Any(h => h.HeroId == heroId))
         {
-            throw new DomainException($"Player already had hero '{heroId}'.");
+            throw new DomainException(
+                DomainErrorCode.AlreadyUnlockedHero,
+                $"Player already had hero '{heroId}'.",
+                HttpStatusCode.Conflict);
         }
 
         var heroData = heroCatalog.GetHeroById(heroId);
         if (heroData is null)
         {
-            throw new DomainException($"Requesting an unlock for non-existent hero: '{heroId}'.");
+            throw new DomainException(
+                DomainErrorCode.HeroIdNotValid,
+                $"Requesting an unlock for non-existent hero: '{heroId}'.");
         }
 
         var cost = heroData.GetUnlockCost();
@@ -169,13 +190,18 @@ public sealed class Player
         var hero = heroes.FirstOrDefault(h => h.HeroId == heroId);
         if (hero is null)
         {
-            throw new DomainException($"Player doesn't have hero '{heroId}'.");
+            throw new DomainException(
+                DomainErrorCode.PlayerDoesNotHaveHero,
+                $"Player doesn't have hero '{heroId}'.",
+                HttpStatusCode.NotFound);
         }
 
         var heroData = heroCatalog.GetHeroById(heroId);
         if (heroData is null)
         {
-            throw new DomainException($"Requesting a level up but hero doesn't exist in the catalog: '{heroId}'.");
+            throw new DomainException(
+                DomainErrorCode.InvalidHeroLevel,
+                $"Requesting a level up but hero doesn't exist in the catalog: '{heroId}'.");
         }
 
         var ledger = new List<LedgerEntry>();

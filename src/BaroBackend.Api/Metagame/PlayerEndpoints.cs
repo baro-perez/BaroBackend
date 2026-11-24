@@ -1,11 +1,13 @@
+using System.Numerics;
 using System.Timers;
 
+using BaroBackend.Api;
 using BaroBackend.Api.Metagame.EndpointDtos;
 using BaroBackend.Domain.Metagame;
-using BaroBackend.Domain.Metagame.Data;
 using BaroBackend.Infrastructure.Catalog;
 using BaroBackend.Infrastructure.Persistence;
 
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +16,7 @@ using Npgsql;
 public static class PlayerEndpoints
 {
     public const string BasePath = "/players";
+    public const string FullCreatePlayerRoute = BasePath + "/";
     public const string PlayerIdParameter = "{playerId:guid}";
     public const string GetPlayerRoute = "/" + PlayerIdParameter;
 
@@ -170,32 +173,43 @@ public static class PlayerEndpoints
     }
 
     private static async Task<IResult> CreatePlayer(
-        [FromBody] CreatePlayerDto request,
+        [FromBody] RequestDto<CreatePlayerDto> request,
         [FromServices] BaroDbContext db,
         [FromServices] TimeProvider time,
+        [FromServices] LinkGenerator linkGenerator,
+        HttpContext httpContext,
         CancellationToken ct)
     {
+        if (request.Data is null)
+        {
+            throw new ApiException(ApiErrorCode.RequestDataIsNull, "Request data is null");
+        }
+
         var now = time.GetUtcNow();
-        var newPlayer = Player.Create(request.Name, now);
+        var newPlayer = Player.Create(request.Data.Name, now);
         db.Players.Add(newPlayer);
 
         try
         {
-            await db.SaveChangesAsync(ct);
+            var (Result, DbStateInvalid) = await EndpointHelpers.SaveDbCreatedAtRoute(
+                db, linkGenerator, httpContext,
+                request,
+                newPlayer.Id,
+                PlayerDto.From(newPlayer),
+                nameof(CreatePlayer),
+                nameof(GetPlayerRoute),
+                new { playerId = newPlayer.Id },
+                ct);
+            return Result;
         }
-        catch (DbUpdateException ex) when (ex.InnerException is 
+        catch (DbUpdateException ex) when (ex.InnerException is
             PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            return Results.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Player name already taken",
-                detail: $"A player named '{request.Name}' already exists.");
+            throw new ApiException(
+                ApiErrorCode.PlayerNameNotUnique,
+                $"A player named '{request.Data.Name}' already exists.",
+                System.Net.HttpStatusCode.Conflict);
         }
-
-        return Results.CreatedAtRoute(
-            nameof(GetPlayerRoute),
-            new {playerId = newPlayer.Id },
-            PlayerDto.From(newPlayer));
     }
 
     private static async Task<IResult> GetPlayerBalance(
@@ -226,7 +240,7 @@ public static class PlayerEndpoints
 
     private static async Task<IResult> GetPlayerBalances(
         [FromRoute] Guid playerId,
-        [FromServices]BaroDbContext db,
+        [FromServices] BaroDbContext db,
         CancellationToken ct)
     {
         var player = await db.Players
@@ -294,12 +308,17 @@ public static class PlayerEndpoints
 
     private static async Task<IResult> DevModifyResourceByDelta(
         [FromRoute] Guid playerId,
-        [FromBody] ResourceAndAmountDto data,
+        [FromBody] RequestDto<ResourceAndAmountDto> request,
         [FromServices] BaroDbContext db,
         [FromServices] IResourceCatalogProvider resourceCatalogProvider,
         [FromServices] TimeProvider time,
         CancellationToken ct)
     {
+        if (request.Data is null)
+        {
+            throw new ApiException(ApiErrorCode.RequestDataIsNull, "Request data is null");
+        }
+
         var player = await db.Players
             .FindAsync([playerId], ct);
 
@@ -310,21 +329,26 @@ public static class PlayerEndpoints
 
         var now = time.GetUtcNow();
         var resourceCatalog = resourceCatalogProvider.GetObject();
-        var ledgerEntry = player.ApplyResourceDelta(data.ResourceId,
-            data.Amount, now, resourceCatalog, DevToolContext);
+        var ledgerEntry = player.ApplyResourceDelta(request.Data.ResourceId,
+            request.Data.Amount, now, resourceCatalog, DevToolContext);
 
         db.LedgerEntries.Add(ledgerEntry);
         await db.SaveChangesAsync(ct);
-        return Results.Ok(LedgerEntryDto.From(ledgerEntry));
+
+        return (await EndpointHelpers.SaveDbOk(db, request, player.Id,
+            LedgerEntryDto.From(ledgerEntry), nameof(LevelUpHero), ct)).Result;
     }
 
     private static async Task<IResult> UnlockHero(
         [FromRoute] Guid playerId,
         [FromRoute] string heroId,
+        [FromBody] RequestDto request,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
         [FromServices] IResourceCatalogProvider resourceCatalogProvider,
         [FromServices] TimeProvider time,
         [FromServices] BaroDbContext db,
+        [FromServices] LinkGenerator linkGenerator,
+        HttpContext httpContext,
         CancellationToken ct)
     {
         var player = await db.Players
@@ -368,16 +392,22 @@ public static class PlayerEndpoints
             heroId, heroCatalog, resourceCatalog, now);
 
         db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
-        await db.SaveChangesAsync(ct);
-        return Results.CreatedAtRoute(
+
+        return (await EndpointHelpers.SaveDbCreatedAtRoute(
+            db, linkGenerator, httpContext,
+            request.AsGeneric(),
+            player.Id,
+            LevelUpHeroResultDto.From(levelUpHeroResult),
+            nameof(UnlockHero),
             nameof(GetHeroRoute),
-            new { heroId = levelUpHeroResult.PlayerHero.HeroId },
-            LevelUpHeroResultDto.From(levelUpHeroResult));
+            new { playerId = player.Id, heroId = levelUpHeroResult.PlayerHero.HeroId },
+            ct)).Result;
     }
 
     private static async Task<IResult> LevelUpHero(
         [FromRoute] Guid playerId,
         [FromRoute] string heroId,
+        [FromBody] RequestDto request,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
         [FromServices] IResourceCatalogProvider resourceCatalogProvider,
         [FromServices] TimeProvider time,
@@ -421,17 +451,26 @@ public static class PlayerEndpoints
 
         db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
         await db.SaveChangesAsync(ct);
-        return Results.Ok(LevelUpHeroResultDto.From(levelUpHeroResult));
+
+        return (await EndpointHelpers.SaveDbOk(db, request.AsGeneric(), player.Id,
+            LevelUpHeroResultDto.From(levelUpHeroResult), nameof(LevelUpHero), ct)).Result;
     }
 
     private static async Task<IResult> DevUnlockOneHero(
         [FromRoute] Guid playerId,
-        [FromBody] PlayerHeroDto request,
+        [FromBody] RequestDto<PlayerHeroDto> request,
         [FromServices] BaroDbContext db,
         [FromServices] TimeProvider time,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
+        [FromServices] LinkGenerator linkGenerator,
+        HttpContext httpContext,
         CancellationToken ct)
     {
+        if (request.Data is null)
+        {
+            throw new ApiException(ApiErrorCode.RequestDataIsNull, "Request data is null");
+        }
+
         var player = await db.Players
             .FindAsync([playerId], ct);
 
@@ -440,35 +479,40 @@ public static class PlayerEndpoints
             return Results.NotFound($"Player {playerId} doesn't exist");
         }
 
-        if (request.Level <= 0)
+        if (request.Data.Level <= 0)
         {
             return Results.BadRequest($"Hero unlock level must be greater than 0");
         }
 
-        if (player.Heroes.Any(h => h.HeroId == request.HeroId))
+        if (player.Heroes.Any(h => h.HeroId == request.Data.HeroId))
         {
-            return Results.Conflict($"Player already had hero '{request.HeroId}'.");
+            return Results.Conflict($"Player already had hero '{request.Data.HeroId}'.");
         }
 
         var heroCatalog = heroCatalogProvider.GetObject();
-        if (!heroCatalog.HeroIdIsValid(request.HeroId))
+        if (!heroCatalog.HeroIdIsValid(request.Data.HeroId))
         {
-            return Results.BadRequest($"Requesting an unlock for non-existent hero: '{request.HeroId}'.");
+            return Results.BadRequest($"Requesting an unlock for non-existent hero: '{request.Data.HeroId}'.");
         }
 
         var levelUpHeroResult = player.DevUnlockHero(
-            request.HeroId, request.Level, heroCatalog, time.GetUtcNow());
+            request.Data.HeroId, request.Data.Level, heroCatalog, time.GetUtcNow());
 
         db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
-        await db.SaveChangesAsync(ct);
-        return Results.CreatedAtRoute(
+
+        return (await EndpointHelpers.SaveDbCreatedAtRoute(
+            db, linkGenerator, httpContext,
+            request, player.Id,
+            LevelUpHeroResultDto.From(levelUpHeroResult),
+            nameof(DevUnlockOneHero),
             nameof(GetHeroRoute),
-            new { heroId = levelUpHeroResult.PlayerHero.HeroId },
-            LevelUpHeroResultDto.From(levelUpHeroResult));
+            new { playerId = player.Id, heroId = levelUpHeroResult.PlayerHero.HeroId },
+            ct)).Result;
     }
 
     private static async Task<IResult> DevUnlockAllHeroes(
         [FromRoute] Guid playerId,
+        [FromBody] RequestDto request,
         [FromServices] BaroDbContext db,
         [FromServices] TimeProvider time,
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
@@ -495,12 +539,13 @@ public static class PlayerEndpoints
             results.Add(hero);
         }
 
-        foreach(var result in results)
+        foreach (var result in results)
         {
             db.LedgerEntries.AddRange(result.LedgerChanges);
         }
-        await db.SaveChangesAsync(ct);
 
-        return Results.Ok(results.Select(LevelUpHeroResultDto.From).ToArray());
+        var response = results.Select(LevelUpHeroResultDto.From).ToArray();
+        return (await EndpointHelpers.SaveDbOk(db, request.AsGeneric(), player.Id,
+            response, nameof(DevUnlockAllHeroes), ct)).Result;
     }
 }
