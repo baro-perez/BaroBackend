@@ -73,20 +73,22 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         await TestUtils.AssertStatusAsync(response2, HttpStatusCode.Conflict);
     }
 
-    [Fact]
-    public async Task PostModifications_SingleCurrencyToManyPlayers_AreDifferent()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PostModifications_SingleCurrencyToManyPlayers_AreDifferent(bool usePessimisticConcurrence)
     {
         var player1 = await TestUtils.CreatePlayer(client);
         var player2 = await TestUtils.CreatePlayer(client);
 
         using var responseModifyPlayer1 = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player1.Id),
+            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player1.Id, usePessimisticConcurrence),
             new ResourceAndAmountDto(CurrencyA, 100),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyPlayer1, HttpStatusCode.OK);
 
         using var responseModifyPlayer2 = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player2.Id),
+            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player2.Id, usePessimisticConcurrence),
             new ResourceAndAmountDto(CurrencyA, 50),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyPlayer2, HttpStatusCode.OK);
@@ -107,14 +109,16 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         Assert.Equal(100, currency2.Amount);
     }
 
-    [Fact]
-    public async Task PostModifications_SingleCurrency_CanBeRetrievedBack()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PostModifications_SingleCurrency_CanBeRetrievedBack(bool usePessimisticConcurrence)
     {
         var amount = 100;
         var player = await TestUtils.CreatePlayer(client);
 
         using var responseModify = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id, usePessimisticConcurrence),
             new ResourceAndAmountDto(CurrencyA, amount),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModify, HttpStatusCode.OK);
@@ -129,16 +133,19 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(50, 25)]
-    [InlineData(100, 200)]
-    [InlineData(100, -50)]
-    public async Task PostModifications_SingleCurrency_Accumulates(long a, long b)
+    [InlineData(50, 25, true)]
+    [InlineData(100, 200, true)]
+    [InlineData(100, -50, true)]
+    [InlineData(50, 25, false)]
+    [InlineData(100, 200, false)]
+    [InlineData(100, -50, false)]
+    public async Task PostModifications_SingleCurrency_Accumulates(long a, long b, bool usePessimisticConcurrence)
     {
         var expected = a + b;
         var player = await TestUtils.CreatePlayer(client);
 
         using var responseModifyA = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id, usePessimisticConcurrence),
             new ResourceAndAmountDto(CurrencyA, a),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyA, HttpStatusCode.OK);
@@ -159,21 +166,23 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(50, 75)]
-    [InlineData(100, 200)]
-    public async Task PostModifications_SingleCurrency_CantRemoveMoreThanYouHave(long a, long b)
+    [InlineData(50, 75, true)]
+    [InlineData(100, 200, true)]
+    [InlineData(50, 75, false)]
+    [InlineData(100, 200, false)]
+    public async Task PostModifications_SingleCurrency_CantRemoveMoreThanYouHave(long a, long b, bool usePessimisticConcurrence)
     {
         Assert.True(b > a, "b > a");
         var player = await TestUtils.CreatePlayer(client);
 
         using var responseModifyA = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id, usePessimisticConcurrence),
             new ResourceAndAmountDto(CurrencyA, a),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyA, HttpStatusCode.OK);
 
         using var responseModifyB = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id, usePessimisticConcurrence),
             new ResourceAndAmountDto(CurrencyA, -b),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(responseModifyB, HttpStatusCode.BadRequest);
@@ -188,11 +197,14 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
     }
 
     [Theory]
-    [InlineData(50, 75, 100, 125, 150)]
-    [InlineData(100, 200, 300, 400, 500)]
-    [InlineData(100, -20, 30, -40, -50)]
+    [InlineData(50, 75, 100, 125, 150, true)]
+    [InlineData(100, 200, 300, 400, 500, true)]
+    [InlineData(100, -20, 30, -40, -50, true)]
+    [InlineData(50, 75, 100, 125, 150, false)]
+    [InlineData(100, 200, 300, 400, 500, false)]
+    [InlineData(100, -20, 30, -40, -50, false)]
     public async Task PostModifications_SingleCurrency_LedgerIsConsistent(
-        long a, long b, long c, long d, long e)
+        long a, long b, long c, long d, long e, bool usePessimisticConcurrence)
     {
         var expected = a + b + c + d + e;
         var player = await TestUtils.CreatePlayer(client);
@@ -200,7 +212,7 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         foreach (var v in new[] { a, b, c, d, e })
         {
             using var responseModify = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id, usePessimisticConcurrence),
             new ResourceAndAmountDto(CurrencyA, v),
             TestUtils.CreateIdempotentKeyHeaders());
             await TestUtils.AssertStatusAsync(responseModify, HttpStatusCode.OK);

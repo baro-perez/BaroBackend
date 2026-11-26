@@ -84,13 +84,14 @@ public static class TestUtils
     /// <summary>
     /// Helper
     /// </summary>
-    public static async Task GrantCostToPlayer(HttpClient client, PlayerDto player, Domain.Metagame.Data.Cost? cost)
+    public static async Task GrantCostToPlayer(HttpClient client, PlayerDto player, 
+        Domain.Metagame.Data.Cost? cost, bool usePessimisticConcurrency = false)
     {
         Assert.NotNull(cost);
         foreach (var resource in cost.Resources)
         {
             using var response = await client.PostAsJsonAsyncWithHeaders(
-                PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id),
+                PlayerEndpoints.ResolvePlayerBalanceDevModifyRoute(player.Id, usePessimisticConcurrency),
                 new ResourceAndAmountDto(resource.ResourceId, resource.Amount),
                 CreateIdempotentKeyHeaders());
         }

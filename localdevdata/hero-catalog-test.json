@@ -1,0 +1,347 @@
+[
+  {
+    "HeroId" : "hero1",
+    "Name" : "Armadilloman",
+    "Health" : { "BaseValue" : 100, "PerevelIncrease" : 10 },
+    "Power" : { "BaseValue" : 50, "PerevelIncrease" : 5 },
+    "Speed" : { "BaseValue" : 75, "PerevelIncrease" : 7 },
+    "LevelUpCosts": [
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 10 },
+          { "ResourceId": "currency_a", "Amount": 10 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 20 },
+          { "ResourceId": "currency_a", "Amount": 20 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 30 },
+          { "ResourceId": "currency_a", "Amount": 30 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 40 },
+          { "ResourceId": "currency_a", "Amount": 40 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 50 },
+          { "ResourceId": "currency_a", "Amount": 50 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 60 },
+          { "ResourceId": "currency_a", "Amount": 60 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 70 },
+          { "ResourceId": "currency_a", "Amount": 70 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 80 },
+          { "ResourceId": "currency_a", "Amount": 80 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 90 },
+          { "ResourceId": "currency_a", "Amount": 90 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero1", "Amount": 100 },
+          { "ResourceId": "currency_a", "Amount": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "HeroId" : "hero2",
+    "Name" : "Bearman",
+    "Health" : { "BaseValue" : 50, "PerevelIncrease" : 5 },
+    "Power" : { "BaseValue" : 75, "PerevelIncrease" : 7 },
+    "Speed" : { "BaseValue" : 100, "PerevelIncrease" : 10 },
+    "LevelUpCosts": [
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 10 },
+          { "ResourceId": "currency_a", "Amount": 10 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 20 },
+          { "ResourceId": "currency_a", "Amount": 20 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 30 },
+          { "ResourceId": "currency_a", "Amount": 30 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 40 },
+          { "ResourceId": "currency_a", "Amount": 40 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 50 },
+          { "ResourceId": "currency_a", "Amount": 50 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 60 },
+          { "ResourceId": "currency_a", "Amount": 60 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 70 },
+          { "ResourceId": "currency_a", "Amount": 70 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 80 },
+          { "ResourceId": "currency_a", "Amount": 80 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 90 },
+          { "ResourceId": "currency_a", "Amount": 90 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero2", "Amount": 100 },
+          { "ResourceId": "currency_a", "Amount": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "HeroId" : "hero3",
+    "Name" : "Catman",
+    "Health" : { "BaseValue" : 75, "PerevelIncrease" : 7 },
+    "Power" : { "BaseValue" : 100, "PerevelIncrease" : 10 },
+    "Speed" : { "BaseValue" : 50, "PerevelIncrease" : 5 },
+    "LevelUpCosts": [
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 10 },
+          { "ResourceId": "currency_a", "Amount": 10 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 20 },
+          { "ResourceId": "currency_a", "Amount": 20 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 30 },
+          { "ResourceId": "currency_a", "Amount": 30 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 40 },
+          { "ResourceId": "currency_a", "Amount": 40 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 50 },
+          { "ResourceId": "currency_a", "Amount": 50 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 60 },
+          { "ResourceId": "currency_a", "Amount": 60 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 70 },
+          { "ResourceId": "currency_a", "Amount": 70 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 80 },
+          { "ResourceId": "currency_a", "Amount": 80 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 90 },
+          { "ResourceId": "currency_a", "Amount": 90 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero3", "Amount": 100 },
+          { "ResourceId": "currency_a", "Amount": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "HeroId" : "hero4",
+    "Name" : "Deerman",
+    "Health" : { "BaseValue" : 50, "PerevelIncrease" : 5 },
+    "Power" : { "BaseValue" : 100, "PerevelIncrease" : 10 },
+    "Speed" : { "BaseValue" : 75, "PerevelIncrease" : 7 },
+    "LevelUpCosts": [
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 10 },
+          { "ResourceId": "currency_a", "Amount": 10 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 20 },
+          { "ResourceId": "currency_a", "Amount": 20 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 30 },
+          { "ResourceId": "currency_a", "Amount": 30 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 40 },
+          { "ResourceId": "currency_a", "Amount": 40 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 50 },
+          { "ResourceId": "currency_a", "Amount": 50 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 60 },
+          { "ResourceId": "currency_a", "Amount": 60 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 70 },
+          { "ResourceId": "currency_a", "Amount": 70 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 80 },
+          { "ResourceId": "currency_a", "Amount": 80 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 90 },
+          { "ResourceId": "currency_a", "Amount": 90 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero4", "Amount": 100 },
+          { "ResourceId": "currency_a", "Amount": 100 }
+        ]
+      }
+    ]
+  },
+  {
+    "HeroId" : "hero5",
+    "Name" : "Eelman",
+    "Health" : { "BaseValue" : 100, "PerevelIncrease" : 10 },
+    "Power" : { "BaseValue" : 50, "PerevelIncrease" : 5 },
+    "Speed" : { "BaseValue" : 75, "PerevelIncrease" : 7 },
+    "LevelUpCosts": [
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 10 },
+          { "ResourceId": "currency_a", "Amount": 10 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 20 },
+          { "ResourceId": "currency_a", "Amount": 20 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 30 },
+          { "ResourceId": "currency_a", "Amount": 30 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 40 },
+          { "ResourceId": "currency_a", "Amount": 40 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 50 },
+          { "ResourceId": "currency_a", "Amount": 50 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 60 },
+          { "ResourceId": "currency_a", "Amount": 60 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 70 },
+          { "ResourceId": "currency_a", "Amount": 70 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 80 },
+          { "ResourceId": "currency_a", "Amount": 80 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 90 },
+          { "ResourceId": "currency_a", "Amount": 90 }
+        ]
+      },
+      {
+        "Resources": [
+          { "ResourceId": "token:hero:hero5", "Amount": 100 },
+          { "ResourceId": "currency_a", "Amount": 100 }
+        ]
+      }
+    ]
+  }
+]

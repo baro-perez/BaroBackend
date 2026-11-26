@@ -174,7 +174,7 @@ namespace BaroBackend.Infrastructure.Persistence.Migrations
 
                             b1.ToTable("player_heroes", null, t =>
                                 {
-                                    t.HasCheckConstraint("ck_player_hero_level_is_positive", "level >= 0");
+                                    t.HasCheckConstraint("ck_player_hero_level_is_positive", "level >= 1");
                                 });
 
                             b1.WithOwner()

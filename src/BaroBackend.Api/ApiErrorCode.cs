@@ -6,5 +6,12 @@ public enum ApiErrorCode
     IdempotencyError,
     RequestDataIsNull,
     IdempotencyKeyMissing,
-    IdempotencyPlayerMissing
+    IdempotencyPlayerMissing,
+    InvalidCatalogId,
+    NoDataInCatalog,
+    PlayerNotFound,
+    HeroAlreadyUnlocked,
+    InvalidHeroLevel,
+    PlayerHeroNotFound,
+    NotEnoughResources
 }

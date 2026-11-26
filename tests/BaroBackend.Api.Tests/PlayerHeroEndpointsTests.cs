@@ -25,21 +25,23 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
     private const string Hero1Id = "hero1";
     private const string CurrencyA = "currency_a";
 
-    private async Task GrantHero(PlayerDto player, string heroId, int level = 1)
+    private async Task GrantHero(PlayerDto player, string heroId, int level = 1,
+        bool usePessimisticConcurrency = false)
     {
         using var response = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id, usePessimisticConcurrency),
                 new PlayerHeroDto(heroId, level),
                 TestUtils.CreateIdempotentKeyHeaders());
     }
 
-    [Fact]
-    public async Task PostDevUnlockHero_ExistingHero_HeroIsCreatedAtLocation()
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task PostDevUnlockHero_ExistingHero_HeroIsCreatedAtLocation(bool usePessimisticConcurrency)
     {
         var player = await TestUtils.CreatePlayer(client);
 
         using var heroResponse = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id, usePessimisticConcurrency),
             new PlayerHeroDto(Hero1Id, 2),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.Created);
@@ -52,21 +54,23 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         Assert.Equal(2, playerHero.Level);
     }
 
-    [Fact]
-    public async Task PostDevUnlockHero_NonExistingHero_HeroIsCreatedAtLocation()
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task PostDevUnlockHero_NonExistingHero_Throws(bool usePessimisticConcurrency)
     {
         var player = await TestUtils.CreatePlayer(client);
 
         const string NotHero1Id = "not_" + Hero1Id;
         var heroResponse = await client.PostAsJsonAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id),
+            PlayerEndpoints.ResolvePlayerHeroesDevUnlockOneRoute(player.Id, usePessimisticConcurrency),
             new PlayerHeroDto(NotHero1Id, 2),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.BadRequest);
     }
 
-    [Fact]
-    public async Task PostBuyUnlockHero_WithResources_HeroIsCreatedAtLocation()
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task PostBuyUnlockHero_WithResources_HeroIsCreatedAtLocation(bool usePessimisticConcurrency)
     {
         var player = await TestUtils.CreatePlayer(client);
 
@@ -74,10 +78,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         Assert.NotNull(heroCatalog);
         var cost = heroCatalog.GetHeroById(Hero1Id)?.GetUnlockCost();
         Assert.NotNull(cost);
-        await TestUtils.GrantCostToPlayer(client, player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost, usePessimisticConcurrency);
 
         using var heroResponse = await client.PostAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id),
+            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id, usePessimisticConcurrency),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.Created);
 
@@ -99,18 +103,20 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         BaroBackend.Domain.Tests.TestUtils.VerifyBuyHeroLedger(cost, Hero1Id, ledgerChanges);
     }
 
-    [Fact]
-    public async Task PostBuyUnlockHero_WithoutResources_Fails()
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task PostBuyUnlockHero_WithoutResources_Fails(bool usePessimisticConcurrency)
     {
         var player = await TestUtils.CreatePlayer(client);
         using var heroResponse = await client.PostAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id),
+            PlayerEndpoints.ResolvePlayerBuyUnlockHeroRoute(player.Id, Hero1Id, usePessimisticConcurrency),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.UnprocessableContent);
     }
 
-    [Fact]
-    public async Task PostLevelUpHero_WithResources_Succeeds()
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task PostLevelUpHero_WithResources_Succeeds(bool usePessimisticConcurrency)
     {
         var player = await TestUtils.CreatePlayer(client);
         const int currentLevel = 3;
@@ -120,10 +126,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         Assert.NotNull(heroCatalog);
         var cost = heroCatalog?.GetHeroById(Hero1Id)?.GetLevelUpCost(currentLevel);
         Assert.NotNull(cost);
-        await TestUtils.GrantCostToPlayer(client, player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost, usePessimisticConcurrency);
 
         using var heroResponse = await client.PostAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id),
+            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id, usePessimisticConcurrency),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.OK);
 
@@ -143,8 +149,9 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         BaroBackend.Domain.Tests.TestUtils.VerifyBuyHeroLedger(cost, Hero1Id, ledgerChanges, currentLevel + 1);
     }
 
-    [Fact]
-    public async Task PostBuyLevelUpHero_WithoutResources_Fails()
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task PostBuyLevelUpHero_WithoutResources_Fails(bool usePessimisticConcurrency)
     {
         var player = await TestUtils.CreatePlayer(client);
         const int currentLevel = 3;
@@ -153,10 +160,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         // Grant unlock cost instead of level up cost, which is lower
         Assert.NotNull(heroCatalog);
         var cost = heroCatalog?.GetHeroById(Hero1Id)?.GetUnlockCost();
-        await TestUtils.GrantCostToPlayer(client, player, cost);
+        await TestUtils.GrantCostToPlayer(client, player, cost, usePessimisticConcurrency);
 
         using var heroResponse = await client.PostAsyncWithHeaders(
-            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id),
+            PlayerEndpoints.ResolvePlayerBuyLevelUpHeroRoute(player.Id, Hero1Id, usePessimisticConcurrency),
             TestUtils.CreateIdempotentKeyHeaders());
         await TestUtils.AssertStatusAsync(heroResponse, HttpStatusCode.UnprocessableContent);
     }

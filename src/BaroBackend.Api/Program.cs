@@ -20,9 +20,10 @@ builder.Services.AddExceptionHandler<DbUpdateExceptionHandler>();
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton(TimeProvider.System);
 
-var connectionString = builder.Configuration.GetConnectionString("Postgres")
+var configuration = builder.Configuration;
+var connectionString = configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("Missing connection string 'Postgres'.");
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(configuration);
 
 var app = builder.Build();
 app.UseExceptionHandler();
@@ -38,12 +39,9 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 
-    var docsUi = builder.Configuration["ApiDocs:Ui"];
+    var docsUi = configuration["ApiDocs:Ui"];
     
-    var integrateAllUis = bool.TryParse(
-        builder.Configuration["ApiDocs:IntegrateAllUis"], out var integrateAllUisParsed) &&
-        integrateAllUisParsed;
-
+    var integrateAllUis = bool.TryParse(configuration["ApiDocs:IntegrateAllUis"], out var b1) && b1;
     if (integrateAllUis)
     {
         IntegrateSwagger(app, appVersion);
@@ -93,7 +91,7 @@ app.MapGet("/version", (TimeProvider time) =>
         version = appVersion
     }));
 
-PlayerEndpoints.MapPlayerEndpoints(app, app.Environment);
+PlayerEndpoints.MapPlayerEndpoints(app, app.Environment, configuration);
 
 var startupTasks = app.Services.GetServices<IStartupTask>()
     .Select(t => t.RunAsync(app.Lifetime.ApplicationStopping));

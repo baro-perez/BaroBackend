@@ -3,8 +3,10 @@ using BaroBackend.Domain.Metagame;
 using BaroBackend.Infrastructure.Catalog;
 using BaroBackend.Infrastructure.Persistence;
 
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 using Npgsql;
 
@@ -35,6 +37,7 @@ public static class PlayerEndpoints
     public const string DevUnlockAllSuffix = "/dev-unlockall";
 
     public const string DevToolContext = "dev_tool";
+    public const string PessimisticConcurrencySuffix = "-pessimistic";
 
     #region ResolveXRoute
 
@@ -85,56 +88,62 @@ public static class PlayerEndpoints
         return $"{ResolvePlayerHeroesRoute(playerId)}/{heroId}";
     }
 
-    public static string ResolvePlayerBuyUnlockHeroRoute(Guid playerId, string heroId)
+    public static string ResolvePlayerBuyUnlockHeroRoute(Guid playerId, string heroId, bool usePessimisticConcurrency = false)
     {
-        return ResolvePlayerBuyUnlockHeroRoute(playerId.ToString(), heroId);
+        return ResolvePlayerBuyUnlockHeroRoute(playerId.ToString(), heroId, usePessimisticConcurrency);
     }
-    public static string ResolvePlayerBuyUnlockHeroRoute(string playerId, string heroId)
+    public static string ResolvePlayerBuyUnlockHeroRoute(string playerId, string heroId, bool usePessimisticConcurrency = false)
     {
-        return $"{ResolvePlayerHeroRoute(playerId, heroId)}{UnlockSuffix}";
-    }
-
-    public static string ResolvePlayerBuyLevelUpHeroRoute(Guid playerId, string heroId)
-    {
-        return ResolvePlayerBuyLevelUpHeroRoute(playerId.ToString(), heroId);
-    }
-    public static string ResolvePlayerBuyLevelUpHeroRoute(string playerId, string heroId)
-    {
-        return $"{ResolvePlayerHeroRoute(playerId, heroId)}{LevelUpSuffix}";
+        var pessimisticSuffix = usePessimisticConcurrency ? PessimisticConcurrencySuffix : string.Empty;
+        return $"{ResolvePlayerHeroRoute(playerId, heroId)}{UnlockSuffix}{pessimisticSuffix}";
     }
 
-    public static string ResolvePlayerBalanceDevModifyRoute(Guid playerId)
+    public static string ResolvePlayerBuyLevelUpHeroRoute(Guid playerId, string heroId, bool usePessimisticConcurrency = false)
     {
-        return ResolvePlayerBalanceDevModifyRoute(playerId.ToString());
+        return ResolvePlayerBuyLevelUpHeroRoute(playerId.ToString(), heroId, usePessimisticConcurrency);
     }
-    public static string ResolvePlayerBalanceDevModifyRoute(string playerId)
+    public static string ResolvePlayerBuyLevelUpHeroRoute(string playerId, string heroId, bool usePessimisticConcurrency = false)
     {
-        return $"{ResolvePlayerRoute(playerId)}{BalanceSuffix}{DevModifySuffix}";
-    }
-
-    public static string ResolvePlayerHeroesDevUnlockAllRoute(Guid playerId)
-    {
-        return ResolvePlayerHeroesDevUnlockAllRoute(playerId.ToString());
-    }
-    public static string ResolvePlayerHeroesDevUnlockAllRoute(string playerId)
-    {
-        return $"{ResolvePlayerHeroesRoute(playerId)}{DevUnlockAllSuffix}";
+        var pessimisticSuffix = usePessimisticConcurrency ? PessimisticConcurrencySuffix : string.Empty;
+        return $"{ResolvePlayerHeroRoute(playerId, heroId)}{LevelUpSuffix}{pessimisticSuffix}";
     }
 
-    public static string ResolvePlayerHeroesDevUnlockOneRoute(Guid playerId)
+    public static string ResolvePlayerBalanceDevModifyRoute(Guid playerId, bool usePessimisticConcurrency = false)
     {
-        return ResolvePlayerHeroesDevUnlockOneRoute(playerId.ToString());
+        return ResolvePlayerBalanceDevModifyRoute(playerId.ToString(), usePessimisticConcurrency);
     }
-    public static string ResolvePlayerHeroesDevUnlockOneRoute(string playerId)
+    public static string ResolvePlayerBalanceDevModifyRoute(string playerId, bool usePessimisticConcurrency = false)
     {
-        return $"{ResolvePlayerHeroesRoute(playerId)}{DevUnlockOneSuffix}";
+        var pessimisticSuffix = usePessimisticConcurrency ? PessimisticConcurrencySuffix : string.Empty;
+        return $"{ResolvePlayerRoute(playerId)}{BalanceSuffix}{DevModifySuffix}{pessimisticSuffix}";
+    }
+
+    public static string ResolvePlayerHeroesDevUnlockAllRoute(Guid playerId, bool usePessimisticConcurrency = false)
+    {
+        return ResolvePlayerHeroesDevUnlockAllRoute(playerId.ToString(), usePessimisticConcurrency);
+    }
+    public static string ResolvePlayerHeroesDevUnlockAllRoute(string playerId, bool usePessimisticConcurrency = false)
+    {
+        var pessimisticSuffix = usePessimisticConcurrency ? PessimisticConcurrencySuffix : string.Empty;
+        return $"{ResolvePlayerHeroesRoute(playerId)}{DevUnlockAllSuffix}{pessimisticSuffix}";
+    }
+
+    public static string ResolvePlayerHeroesDevUnlockOneRoute(Guid playerId, bool usePessimisticConcurrency = false)
+    {
+        return ResolvePlayerHeroesDevUnlockOneRoute(playerId.ToString(), usePessimisticConcurrency);
+    }
+    public static string ResolvePlayerHeroesDevUnlockOneRoute(string playerId, bool usePessimisticConcurrency = false)
+    {
+        var pessimisticSuffix = usePessimisticConcurrency ? PessimisticConcurrencySuffix : string.Empty;
+        return $"{ResolvePlayerHeroesRoute(playerId)}{DevUnlockOneSuffix}{pessimisticSuffix}";
     }
 
     #endregion
 
     public static void MapPlayerEndpoints(
         IEndpointRouteBuilder app,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        ConfigurationManager configuration)
     {
         var group = app.MapGroup(BasePath).WithTags("Players");
 
@@ -146,14 +155,44 @@ public static class PlayerEndpoints
 
         group.MapGet(GetHeroesRoute, GetPlayerHeroes).WithName(nameof(GetHeroesRoute));
         group.MapGet(GetHeroRoute, GetPlayerHero).WithName(nameof(GetHeroRoute));
-        group.MapPost(GetUnlockHeroRoute, UnlockHero).WithName(nameof(GetUnlockHeroRoute));
-        group.MapPost(GetLevelUpHeroRoute, LevelUpHero).WithName(nameof(GetLevelUpHeroRoute));
 
-        if (environment.IsDevelopment())
+        var isTest = bool.TryParse(configuration["App:IsTest"], out var b1) && b1;
+        var usePessimisticConcurrency = isTest || 
+            (bool.TryParse(configuration["App:UsePessimisticConcurrency"], out var b2) && b2);
+
+        if (isTest || !usePessimisticConcurrency)
         {
-            group.MapPost(GetBalancesRoute + DevModifySuffix, DevModifyResourceByDelta);
-            group.MapPost(GetHeroesRoute + DevUnlockOneSuffix, DevUnlockOneHero);
-            group.MapPost(GetHeroesRoute + DevUnlockAllSuffix, DevUnlockAllHeroes);
+            group.MapPost(GetUnlockHeroRoute, UnlockHero).WithName(nameof(GetUnlockHeroRoute));
+            group.MapPost(GetLevelUpHeroRoute, LevelUpHero).WithName(nameof(GetLevelUpHeroRoute));
+        }
+
+        var pessimisticSuffix = !isTest ? string.Empty : PessimisticConcurrencySuffix;
+
+        if (isTest || usePessimisticConcurrency)
+        {
+            group.MapPost(GetUnlockHeroRoute + PessimisticConcurrencySuffix, UnlockHeroPessimistic);
+            group.MapPost(GetLevelUpHeroRoute + PessimisticConcurrencySuffix, LevelUpHeroPessimistic);
+        }
+
+
+        if (isTest || environment.IsDevelopment())
+        {
+            if (isTest || !usePessimisticConcurrency)
+            {
+                group.MapPost(GetBalancesRoute + DevModifySuffix, DevModifyResourceByDelta);
+                group.MapPost(GetHeroesRoute + DevUnlockOneSuffix, DevUnlockOneHero);
+                group.MapPost(GetHeroesRoute + DevUnlockAllSuffix, DevUnlockAllHeroes);
+            }
+
+            if (isTest || usePessimisticConcurrency)
+            {
+                group.MapPost(GetBalancesRoute + DevModifySuffix+ PessimisticConcurrencySuffix, 
+                    DevModifyResourceByDeltaPessimistic);
+                group.MapPost(GetHeroesRoute + DevUnlockOneSuffix+ PessimisticConcurrencySuffix, 
+                    DevUnlockOneHeroPessimistic);
+                group.MapPost(GetHeroesRoute + DevUnlockAllSuffix + PessimisticConcurrencySuffix, 
+                    DevUnlockAllHeroesPessimistic);
+            }
         }
     }
 
@@ -227,18 +266,14 @@ public static class PlayerEndpoints
 
         if (player is null)
         {
-            return Results.NotFound($"Player {playerId} doesn't exist");
+            throw new ApiException(ApiErrorCode.PlayerNotFound, $"Player {playerId} doesn't exist");
         }
 
         var balance = player.Balances
             .FirstOrDefault(h => h.ResourceId == resourceId);
-
-        if (balance is null)
-        {
-            return Results.NotFound($"Player {playerId}'s balance doesn't exist");
-        }
-
-        return Results.Ok(ResourceAndAmountDto.From(balance));
+        return Results.Ok(
+            balance is null ? new(resourceId, 0) :
+            ResourceAndAmountDto.From(balance));
     }
 
     private static async Task<IResult> GetPlayerBalances(
@@ -252,7 +287,7 @@ public static class PlayerEndpoints
 
         if (player is null)
         {
-            return Results.NotFound($"Player {playerId} doesn't exist");
+            throw new ApiException(ApiErrorCode.PlayerNotFound, $"Player {playerId} doesn't exist");
         }
 
         var balances = player.Balances
@@ -274,7 +309,7 @@ public static class PlayerEndpoints
 
         if (player is null)
         {
-            return Results.NotFound($"Player {playerId} doesn't exist");
+            throw new ApiException(ApiErrorCode.PlayerNotFound, $"Player {playerId} doesn't exist");
         }
 
         var hero = player.Heroes
@@ -282,7 +317,7 @@ public static class PlayerEndpoints
 
         if (hero is null)
         {
-            return Results.NotFound($"Hero {heroId} in player {playerId} doesn't exist");
+            throw new ApiException(ApiErrorCode.PlayerHeroNotFound, $"Player doesn't have hero '{heroId}'.");
         }
 
         return Results.Ok(PlayerHeroDto.From(hero));
@@ -299,7 +334,7 @@ public static class PlayerEndpoints
 
         if (player is null)
         {
-            return Results.NotFound($"Player {playerId} doesn't exist");
+            throw new ApiException(ApiErrorCode.PlayerNotFound, $"Player {playerId} doesn't exist");
         }
 
         var heroes = player.Heroes
@@ -309,13 +344,47 @@ public static class PlayerEndpoints
         return Results.Ok(heroes);
     }
 
-    private static async Task<IResult> DevModifyResourceByDelta(
+    private static Task<IResult> DevModifyResourceByDelta(
         [FromRoute] Guid playerId,
         [FromBody] ResourceAndAmountDto request,
         [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] BaroDbContext db,
         [FromServices] IResourceCatalogProvider resourceCatalogProvider,
         [FromServices] TimeProvider time,
+        CancellationToken ct)
+    {
+        return DevModifyResourceByDeltaImplementation(
+            playerId, request, idempotentKey,
+            db, resourceCatalogProvider, time,
+            usePessimisticConcurrency: false,
+            ct);
+    }
+
+    private static Task<IResult> DevModifyResourceByDeltaPessimistic(
+        [FromRoute] Guid playerId,
+        [FromBody] ResourceAndAmountDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
+        [FromServices] BaroDbContext db,
+        [FromServices] IResourceCatalogProvider resourceCatalogProvider,
+        [FromServices] TimeProvider time,
+        CancellationToken ct)
+    {
+        return DevModifyResourceByDeltaImplementation(
+            playerId, request, idempotentKey,
+            db, resourceCatalogProvider, time,
+            usePessimisticConcurrency: true,
+            ct);
+    }
+
+
+    private static async Task<IResult> DevModifyResourceByDeltaImplementation(
+        Guid playerId,
+        ResourceAndAmountDto request,
+        Guid idempotentKey,
+        BaroDbContext db,
+        IResourceCatalogProvider resourceCatalogProvider,
+        TimeProvider time,
+        bool usePessimisticConcurrency,
         CancellationToken ct)
     {
         if (request is null)
@@ -326,19 +395,14 @@ public static class PlayerEndpoints
         var context = IdempotencyContext.Create(
             db, idempotentKey, playerId, request,
             nameof(DevModifyResourceByDelta), [playerId]);
-        var prevResult = await context.FindPreviousOperation(ct);
-        if (prevResult is not null)
-        {
-            return prevResult;
-        }
 
-        var player = await db.Players
-            .FindAsync([playerId], ct);
-
-        if (player is null)
+        await using var playerFetch = await PlayerEndpointUtils.FetchPlayerForUpdate(playerId, db, context,
+            PlayerEndpointUtils.DefaultLockTimeoutMs, usePessimisticConcurrency, ct);
+        if (playerFetch.PreviousResult is not null)
         {
-            return Results.NotFound($"Player {playerId} doesn't exist");
+            return playerFetch.PreviousResult;
         }
+        var player = playerFetch.Entity;
 
         var now = time.GetUtcNow();
         var resourceCatalog = resourceCatalogProvider.GetObject();
@@ -347,11 +411,18 @@ public static class PlayerEndpoints
 
         db.LedgerEntries.Add(ledgerEntry);
 
-        return (await IdempotencyHelpers.SaveDbOk(
-            context, LedgerEntryDto.From(ledgerEntry), ct)).Result;
+        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(
+            context, LedgerEntryDto.From(ledgerEntry), ct);
+
+        if (!wasIdempotentReplay && playerFetch.Transaction is not null)
+        {
+            await playerFetch.Transaction.CommitAsync(ct);
+        }
+
+        return result;
     }
 
-    private static async Task<IResult> UnlockHero(
+    private static Task<IResult> UnlockHero(
         [FromRoute] Guid playerId,
         [FromRoute] string heroId,
         [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
@@ -363,46 +434,80 @@ public static class PlayerEndpoints
         HttpContext httpContext,
         CancellationToken ct)
     {
-        var context = IdempotencyContext.Create(
-            db, idempotentKey, playerId,
-            nameof(UnlockHero), [playerId, heroId]);
-        var prevResult = await context.FindPreviousOperation(ct);
-        if (prevResult is not null)
-        {
-            return prevResult;
-        }
+        return UnlockHeroImplementation(playerId, heroId, idempotentKey,
+            heroCatalogProvider, resourceCatalogProvider,
+            time, db, linkGenerator, httpContext,
+            usePessimisticConcurrency: false,
+            ct);
+    }
 
-        var player = await db.Players
-            .FindAsync([playerId], ct);
+    private static Task<IResult> UnlockHeroPessimistic(
+        [FromRoute] Guid playerId,
+        [FromRoute] string heroId,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
+        [FromServices] IHeroCatalogProvider heroCatalogProvider,
+        [FromServices] IResourceCatalogProvider resourceCatalogProvider,
+        [FromServices] TimeProvider time,
+        [FromServices] BaroDbContext db,
+        [FromServices] LinkGenerator linkGenerator,
+        HttpContext httpContext,
+        CancellationToken ct)
+    {
+        return UnlockHeroImplementation(playerId, heroId, idempotentKey,
+            heroCatalogProvider, resourceCatalogProvider,
+            time, db, linkGenerator, httpContext,
+            usePessimisticConcurrency: true,
+            ct);
+    }
 
-        if (player is null)
-        {
-            return Results.NotFound($"Player {playerId} doesn't exist");
-        }
-
-        if (player.Heroes.Any(h => h.HeroId == heroId))
-        {
-            return Results.Conflict($"Player already has hero '{heroId}'.");
-        }
-
+    private static async Task<IResult> UnlockHeroImplementation(
+        Guid playerId,
+        string heroId,
+        Guid idempotentKey,
+        IHeroCatalogProvider heroCatalogProvider,
+        IResourceCatalogProvider resourceCatalogProvider,
+        TimeProvider time,
+        BaroDbContext db,
+        LinkGenerator linkGenerator,
+        HttpContext httpContext,
+        bool usePessimisticConcurrency,
+        CancellationToken ct)
+    {
         var heroCatalog = heroCatalogProvider.GetObject();
 
         if (!heroCatalog.HeroIdIsValid(heroId))
         {
-            return Results.BadRequest($"Requesting an unlock for non-existent hero: '{heroId}'.");
+            throw new ApiException(ApiErrorCode.InvalidCatalogId, $"Requesting an unlock for non-existent hero: '{heroId}'.");
         }
 
         var heroData = heroCatalog.GetHeroById(heroId);
         if (heroData is null)
         {
-            return Results.InternalServerError($"Can't unlock non-existing hero '{heroId}'.");
+            throw new ApiException(ApiErrorCode.NoDataInCatalog, $"No hero data for hero: '{heroId}'.");
+        }
+
+        var context = IdempotencyContext.Create(
+            db, idempotentKey, playerId,
+            nameof(UnlockHero), [playerId, heroId]);
+
+        await using var playerFetch = await PlayerEndpointUtils.FetchPlayerForUpdate(playerId, db, context,
+            PlayerEndpointUtils.DefaultLockTimeoutMs, usePessimisticConcurrency, ct);
+        if (playerFetch.PreviousResult is not null)
+        {
+            return playerFetch.PreviousResult;
+        }
+
+        var player = playerFetch.Entity;
+        if (player.Heroes.Any(h => h.HeroId == heroId))
+        {
+            throw new ApiException(ApiErrorCode.HeroAlreadyUnlocked, $"Player already had hero '{heroId}'.");
         }
 
         var cost = heroData.GetUnlockCost();
         if (!player.CanSpend(cost))
         {
             // TODO: add all unsatisfied to response
-            return Results.UnprocessableEntity($"Lacking some resource for unlocking '{heroId}'.");
+            throw new ApiException(ApiErrorCode.NotEnoughResources, $"Lacking some resource for unlocking '{heroId}'.");
         }
 
         // Verified, now do the purchase
@@ -414,15 +519,22 @@ public static class PlayerEndpoints
 
         db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
 
-        return (await IdempotencyHelpers.SaveDbCreated(
+        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbCreated(
             context, linkGenerator, httpContext,
             LevelUpHeroResultDto.From(levelUpHeroResult),
             nameof(GetHeroRoute),
             new { playerId = player.Id, heroId = levelUpHeroResult.PlayerHero.HeroId },
-            ct)).Result;
+            ct);
+
+        if (!wasIdempotentReplay && playerFetch.Transaction is not null)
+        {
+            await playerFetch.Transaction.CommitAsync(ct);
+        }
+
+        return result;
     }
 
-    private static async Task<IResult> LevelUpHero(
+    private static Task<IResult> LevelUpHero(
         [FromRoute] Guid playerId,
         [FromRoute] string heroId,
         [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
@@ -432,33 +544,68 @@ public static class PlayerEndpoints
         [FromServices] BaroDbContext db,
         CancellationToken ct)
     {
-        var context = IdempotencyContext.Create(
-            db, idempotentKey, playerId,
-            nameof(LevelUpHero), [playerId, heroId]);
-        var prevResult = await context.FindPreviousOperation(ct);
-        if (prevResult is not null)
-        {
-            return prevResult;
-        }
+        return LevelUpHeroImplementation(
+            playerId, heroId, idempotentKey, heroCatalogProvider,
+            resourceCatalogProvider, time, db,
+            usePessimisticConcurrency: false,
+            ct);
+    }
 
-        var player = await db.Players
-            .FindAsync([playerId], ct);
+    private static Task<IResult> LevelUpHeroPessimistic(
+        [FromRoute] Guid playerId,
+        [FromRoute] string heroId,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
+        [FromServices] IHeroCatalogProvider heroCatalogProvider,
+        [FromServices] IResourceCatalogProvider resourceCatalogProvider,
+        [FromServices] TimeProvider time,
+        [FromServices] BaroDbContext db,
+        CancellationToken ct)
+    {
+        return LevelUpHeroImplementation(
+            playerId, heroId, idempotentKey, heroCatalogProvider,
+            resourceCatalogProvider, time, db,
+            usePessimisticConcurrency: true,
+            ct);
+    }
 
-        if (player is null)
-        {
-            return Results.NotFound($"Player {playerId} doesn't exist");
-        }
-
-        if (!player.Heroes.Any(h => h.HeroId == heroId))
-        {
-            return Results.NotFound($"Player doesn't have hero '{heroId}'.");
-        }
-
+    private static async Task<IResult> LevelUpHeroImplementation(
+        Guid playerId,
+        string heroId,
+        Guid idempotentKey,
+        IHeroCatalogProvider heroCatalogProvider,
+        IResourceCatalogProvider resourceCatalogProvider,
+        TimeProvider time,
+        BaroDbContext db,
+        bool usePessimisticConcurrency,
+        CancellationToken ct)
+    {
         var heroCatalog = heroCatalogProvider.GetObject();
+
+        if (!heroCatalog.HeroIdIsValid(heroId))
+        {
+            throw new ApiException(ApiErrorCode.InvalidCatalogId, $"Requesting a level up for non-existent hero: '{heroId}'.");
+        }
+
         var heroData = heroCatalog.GetHeroById(heroId);
         if (heroData is null)
         {
-            return Results.InternalServerError($"Can't level up non-existing hero '{heroId}'.");
+            throw new ApiException(ApiErrorCode.NoDataInCatalog, $"No hero data for hero: '{heroId}'.");
+        }
+
+        var context = IdempotencyContext.Create(
+            db, idempotentKey, playerId,
+            nameof(LevelUpHero), [playerId, heroId]);
+        await using var playerFetch = await PlayerEndpointUtils.FetchPlayerForUpdate(playerId, db, context,
+            PlayerEndpointUtils.DefaultLockTimeoutMs, usePessimisticConcurrency, ct);
+        if (playerFetch.PreviousResult is not null)
+        {
+            return playerFetch.PreviousResult;
+        }
+        var player = playerFetch.Entity;
+
+        if (!player.Heroes.Any(h => h.HeroId == heroId))
+        {
+            throw new ApiException(ApiErrorCode.PlayerHeroNotFound, $"Player doesn't have hero '{heroId}'.");
         }
 
         var currentLevel = player.GetHeroLevel(heroId);
@@ -467,7 +614,7 @@ public static class PlayerEndpoints
         if (!player.CanSpend(cost))
         {
             // TODO: add all unsatisfied to response
-            return Results.UnprocessableEntity($"Lacking some resource for leveling '{heroId}' up to level {currentLevel + 1}.");
+            throw new ApiException(ApiErrorCode.NotEnoughResources, $"Lacking some resource for leveling '{heroId}' up to level {currentLevel + 1}.");
         }
 
         // Verified, now do the purchase
@@ -478,12 +625,18 @@ public static class PlayerEndpoints
 
         db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
 
-        return (await IdempotencyHelpers.SaveDbOk(context,
-            LevelUpHeroResultDto.From(levelUpHeroResult), ct))
-            .Result;
+        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(context,
+            LevelUpHeroResultDto.From(levelUpHeroResult), ct);
+
+        if (!wasIdempotentReplay && playerFetch.Transaction is not null)
+        {
+            await playerFetch.Transaction.CommitAsync(ct);
+        }
+
+        return result;
     }
 
-    private static async Task<IResult> DevUnlockOneHero(
+    private static Task<IResult> DevUnlockOneHero(
         [FromRoute] Guid playerId,
         [FromBody] PlayerHeroDto request,
         [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
@@ -494,6 +647,43 @@ public static class PlayerEndpoints
         HttpContext httpContext,
         CancellationToken ct)
     {
+        return DevUnlockOneHeroImplementation(
+            playerId, request, idempotentKey,
+            db, time, heroCatalogProvider, linkGenerator, httpContext,
+            usePessimisticConcurrency: false,
+            ct);
+    }
+
+    private static Task<IResult> DevUnlockOneHeroPessimistic(
+        [FromRoute] Guid playerId,
+        [FromBody] PlayerHeroDto request,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
+        [FromServices] BaroDbContext db,
+        [FromServices] TimeProvider time,
+        [FromServices] IHeroCatalogProvider heroCatalogProvider,
+        [FromServices] LinkGenerator linkGenerator,
+        HttpContext httpContext,
+        CancellationToken ct)
+    {
+        return DevUnlockOneHeroImplementation(
+            playerId, request, idempotentKey,
+            db, time, heroCatalogProvider, linkGenerator, httpContext,
+            usePessimisticConcurrency: true,
+            ct);
+    }
+
+    private static async Task<IResult> DevUnlockOneHeroImplementation(
+        Guid playerId,
+        PlayerHeroDto request,
+        Guid idempotentKey,
+        BaroDbContext db,
+        TimeProvider time,
+        IHeroCatalogProvider heroCatalogProvider,
+        LinkGenerator linkGenerator,
+        HttpContext httpContext,
+        bool usePessimisticConcurrency,
+        CancellationToken ct)
+    {
         if (request is null)
         {
             throw new ApiException(ApiErrorCode.RequestDataIsNull, "Request data is null");
@@ -502,34 +692,28 @@ public static class PlayerEndpoints
         var context = IdempotencyContext.Create(
             db, idempotentKey, playerId, request,
             nameof(DevUnlockOneHero), [playerId]);
-        var prevResult = await context.FindPreviousOperation(ct);
-        if (prevResult is not null)
+        await using var playerFetch = await PlayerEndpointUtils.FetchPlayerForUpdate(playerId, db, context,
+            PlayerEndpointUtils.DefaultLockTimeoutMs, usePessimisticConcurrency, ct);
+        if (playerFetch.PreviousResult is not null)
         {
-            return prevResult;
+            return playerFetch.PreviousResult;
         }
-
-        var player = await db.Players
-            .FindAsync([playerId], ct);
-
-        if (player is null)
-        {
-            return Results.NotFound($"Player {playerId} doesn't exist");
-        }
+        var player = playerFetch.Entity;
 
         if (request.Level <= 0)
         {
-            return Results.BadRequest($"Hero unlock level must be greater than 0");
+            throw new ApiException(ApiErrorCode.InvalidHeroLevel, $"Hero unlock level must be greater than 0");
         }
 
         if (player.Heroes.Any(h => h.HeroId == request.HeroId))
         {
-            return Results.Conflict($"Player already had hero '{request.HeroId}'.");
+            throw new ApiException(ApiErrorCode.HeroAlreadyUnlocked, $"Player already had hero '{request.HeroId}'.");
         }
 
         var heroCatalog = heroCatalogProvider.GetObject();
         if (!heroCatalog.HeroIdIsValid(request.HeroId))
         {
-            return Results.BadRequest($"Requesting an unlock for non-existent hero: '{request.HeroId}'.");
+            throw new ApiException(ApiErrorCode.InvalidCatalogId, $"Requesting an unlock for non-existent hero: '{request.HeroId}'.");
         }
 
         var levelUpHeroResult = player.DevUnlockHero(
@@ -537,15 +721,22 @@ public static class PlayerEndpoints
 
         db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
 
-        return (await IdempotencyHelpers.SaveDbCreated(
+        var (result, wasIdempotentReplay) = (await IdempotencyHelpers.SaveDbCreated(
             context, linkGenerator, httpContext,
             LevelUpHeroResultDto.From(levelUpHeroResult),
             nameof(GetHeroRoute),
             new { playerId = player.Id, heroId = levelUpHeroResult.PlayerHero.HeroId },
-            ct)).Result;
+            ct));
+
+        if (!wasIdempotentReplay && playerFetch.Transaction is not null)
+        {
+            await playerFetch.Transaction.CommitAsync(ct);
+        }
+
+        return result;
     }
 
-    private static async Task<IResult> DevUnlockAllHeroes(
+    private static Task<IResult> DevUnlockAllHeroes(
         [FromRoute] Guid playerId,
         [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
         [FromServices] BaroDbContext db,
@@ -553,22 +744,56 @@ public static class PlayerEndpoints
         [FromServices] IHeroCatalogProvider heroCatalogProvider,
         CancellationToken ct)
     {
+        return DevUnlockAllHeroesImplementation(
+            playerId, idempotentKey,
+            db, time, heroCatalogProvider,
+            usePessimisticConcurrency: false,
+            ct);
+    }
+
+    private static Task<IResult> DevUnlockAllHeroesPessimistic(
+        [FromRoute] Guid playerId,
+        [FromHeader(Name = IdempotencyHelpers.IdempotentKey)] Guid idempotentKey,
+        [FromServices] BaroDbContext db,
+        [FromServices] TimeProvider time,
+        [FromServices] IHeroCatalogProvider heroCatalogProvider,
+        CancellationToken ct)
+    {
+        return DevUnlockAllHeroesImplementation(
+            playerId, idempotentKey,
+            db, time, heroCatalogProvider,
+            usePessimisticConcurrency : true,
+            ct);
+    }
+
+
+    private static async Task<IResult> DevUnlockAllHeroesImplementation(
+        Guid playerId,
+        Guid idempotentKey,
+        BaroDbContext db,
+        TimeProvider time,
+        IHeroCatalogProvider heroCatalogProvider,
+        bool usePessimisticConcurrency,
+        CancellationToken ct)
+    {
         var context = IdempotencyContext.Create(
             db, idempotentKey, playerId,
             nameof(DevUnlockAllHeroes), [playerId]);
+
+        // First Idempotency check
         var prevResult = await context.FindPreviousOperation(ct);
         if (prevResult is not null)
         {
             return prevResult;
         }
 
-        var player = await db.Players
-            .FindAsync([playerId], ct);
-
-        if (player is null)
+        await using var playerFetch = await PlayerEndpointUtils.FetchPlayerForUpdate(playerId, db, context,
+            PlayerEndpointUtils.DefaultLockTimeoutMs, usePessimisticConcurrency, ct);
+        if (playerFetch.PreviousResult is not null)
         {
-            return Results.NotFound($"Player {playerId} doesn't exist");
+            return playerFetch.PreviousResult;
         }
+        var player = playerFetch.Entity;
 
         var results = new List<LevelUpHeroResult>();
         var now = time.GetUtcNow();
@@ -583,12 +808,19 @@ public static class PlayerEndpoints
             results.Add(hero);
         }
 
-        foreach (var result in results)
+        foreach (var levelUpResult in results)
         {
-            db.LedgerEntries.AddRange(result.LedgerChanges);
+            db.LedgerEntries.AddRange(levelUpResult.LedgerChanges);
         }
 
         var response = results.Select(LevelUpHeroResultDto.From).ToArray();
-        return (await IdempotencyHelpers.SaveDbOk(context, response, ct)).Result;
+        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(context, response, ct);
+
+        if (!wasIdempotentReplay && playerFetch.Transaction is not null)
+        {
+            await playerFetch.Transaction.CommitAsync(ct);
+        }
+
+        return result;
     }
 }

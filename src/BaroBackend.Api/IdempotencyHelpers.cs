@@ -4,6 +4,7 @@ using BaroBackend.Domain.Metagame;
 using BaroBackend.Infrastructure.Persistence.Configurations;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 using Npgsql;
 
@@ -141,8 +142,7 @@ public static class IdempotencyHelpers
         if (oldOp.RequestHash != hash)
         {
             throw new ApiException(ApiErrorCode.IdempotencyError,
-                    $"Idempotency key reused for different: {context.OperationName} operation",
-                    HttpStatusCode.BadRequest);
+                    $"Idempotency key reused for different: {context.OperationName} operation");
         }
 
         return oldOp;
@@ -154,5 +154,20 @@ public static class IdempotencyHelpers
             context.OperationName,
             context.OperationParameters,
             context.Request);
+    }
+}
+
+public sealed class UpdateOperationFetchContext<TEntity>(
+    TEntity? player,
+    IResult? previousResult,
+    IDbContextTransaction? transaction) : IAsyncDisposable
+{
+    public TEntity Entity { get; } = player;
+    public IResult? PreviousResult { get; } = previousResult;
+    public IDbContextTransaction? Transaction { get; } = transaction;
+
+    public ValueTask DisposeAsync()
+    {
+        return Transaction?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }
