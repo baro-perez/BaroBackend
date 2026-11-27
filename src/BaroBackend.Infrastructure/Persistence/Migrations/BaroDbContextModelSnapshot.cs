@@ -115,6 +115,10 @@ namespace BaroBackend.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("player_id");
 
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
                     b.Property<string>("RequestHash")
                         .IsRequired()
                         .HasColumnType("text")

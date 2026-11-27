@@ -1,3 +1,4 @@
+using BaroBackend.Api.Idempotency;
 using BaroBackend.Domain.Metagame;
 
 namespace BaroBackend.Api;

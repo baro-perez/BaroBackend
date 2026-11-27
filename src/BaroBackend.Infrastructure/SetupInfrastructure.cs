@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BaroBackend.Infrastructure;
 
-public static class DependencyInjection
+public static class SetupInfrastructure
 {
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
@@ -21,6 +21,8 @@ public static class DependencyInjection
         ConfigureDatabase(services, configuration);
         ConfigureCatalog(services, configuration);
 
+        services.AddHostedService<ProcessedOperationCleanupService>();
+
         return services;
     }
 
@@ -28,7 +30,7 @@ public static class DependencyInjection
     {
         var catalogOptions = configuration
             .GetSection(ConnectionStringsOptions.SectionName)
-            .Get<ConnectionStringsOptions>() ?? new ConnectionStringsOptions();
+            .Get<ConnectionStringsOptions.Data>() ?? new ConnectionStringsOptions.Data();
 
         services.AddDbContext<BaroDbContext>(o => o
             .UseNpgsql(catalogOptions.PostGres)
@@ -39,7 +41,7 @@ public static class DependencyInjection
     {
         var catalogOptions = configuration
             .GetSection(CatalogOptions.SectionName)
-            .Get<CatalogOptions>() ?? new CatalogOptions();
+            .Get<CatalogOptions.Data>() ?? new CatalogOptions.Data();
 
         switch (catalogOptions.Source)
         {
@@ -64,16 +66,19 @@ public static class DependencyInjection
 
     private static void AddConfigurationOptions(IServiceCollection services)
     {
-        services.AddOptions<ConnectionStringsOptions>()
+        services.AddOptions<ConnectionStringsOptions.Data>()
             .BindConfiguration(ConnectionStringsOptions.SectionName)
-            .Validate(o => !string.IsNullOrWhiteSpace(o.PostGres),
-                $"{ConnectionStringsOptions.SectionName}:{nameof(ConnectionStringsOptions.PostGres)}")
+            .Validate()
             .ValidateOnStart();
 
-        services.AddOptions<CatalogOptions>()
+        services.AddOptions<CatalogOptions.Data>()
             .BindConfiguration(CatalogOptions.SectionName)
-            .Validate(o => !string.IsNullOrWhiteSpace(o.HeroesPath),
-                $"{CatalogOptions.SectionName}:{nameof(CatalogOptions.HeroesPath)}")
+            .Validate()
+            .ValidateOnStart();
+
+        services.AddOptions<IdempotencyOptions.Data> ()
+            .BindConfiguration(IdempotencyOptions.SectionName)
+            .Validate()
             .ValidateOnStart();
     }
 }

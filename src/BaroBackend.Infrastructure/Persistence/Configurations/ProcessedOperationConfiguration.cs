@@ -34,5 +34,7 @@ public sealed class ProcessedOperationConfiguration : IEntityTypeConfiguration<P
             .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
         builder.Property(e => e.ResponseLocation).Metadata
             .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
+        builder.Property(e => e.CreatedAt).Metadata
+            .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
     }
 }

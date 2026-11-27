@@ -1,3 +1,4 @@
+using BaroBackend.Api.Idempotency;
 using BaroBackend.Api.Metagame.EndpointDtos;
 using BaroBackend.Domain.Metagame;
 using BaroBackend.Infrastructure.Catalog;
@@ -233,12 +234,12 @@ public static class PlayerEndpoints
             return prevResult;
         }
 
-        db.Players.Add(newPlayer);
+        await db.Players.AddAsync(newPlayer, ct);
 
         try
         {
             return (await IdempotencyHelpers.SaveDbCreated(
-                context, linkGenerator, httpContext,
+                now, context, linkGenerator, httpContext,
                 PlayerDto.From(newPlayer),
                 nameof(GetPlayerRoute),
                 new { playerId = newPlayer.Id },
@@ -409,10 +410,10 @@ public static class PlayerEndpoints
         var ledgerEntry = player.ApplyResourceDelta(request.ResourceId,
             request.Amount, now, resourceCatalog, DevToolContext);
 
-        db.LedgerEntries.Add(ledgerEntry);
+        await db.LedgerEntries.AddAsync(ledgerEntry, ct);
 
         var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(
-            context, LedgerEntryDto.From(ledgerEntry), ct);
+            now, context, LedgerEntryDto.From(ledgerEntry), ct);
 
         if (!wasIdempotentReplay && playerFetch.Transaction is not null)
         {
@@ -517,10 +518,10 @@ public static class PlayerEndpoints
         var levelUpHeroResult = player.BuyUnlockHero(
             heroId, heroCatalog, resourceCatalog, now);
 
-        db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
+        await db.LedgerEntries.AddRangeAsync(levelUpHeroResult.LedgerChanges, ct);
 
         var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbCreated(
-            context, linkGenerator, httpContext,
+            now, context, linkGenerator, httpContext,
             LevelUpHeroResultDto.From(levelUpHeroResult),
             nameof(GetHeroRoute),
             new { playerId = player.Id, heroId = levelUpHeroResult.PlayerHero.HeroId },
@@ -623,10 +624,10 @@ public static class PlayerEndpoints
         var levelUpHeroResult = player.BuyLevelUpHero(
             heroId, heroCatalog, resourceCatalog, now);
 
-        db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
+        await db.LedgerEntries.AddRangeAsync(levelUpHeroResult.LedgerChanges, ct);
 
-        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(context,
-            LevelUpHeroResultDto.From(levelUpHeroResult), ct);
+        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(
+            now, context, LevelUpHeroResultDto.From(levelUpHeroResult), ct);
 
         if (!wasIdempotentReplay && playerFetch.Transaction is not null)
         {
@@ -716,13 +717,14 @@ public static class PlayerEndpoints
             throw new ApiException(ApiErrorCode.InvalidCatalogId, $"Requesting an unlock for non-existent hero: '{request.HeroId}'.");
         }
 
+        var now = time.GetUtcNow();
         var levelUpHeroResult = player.DevUnlockHero(
-            request.HeroId, request.Level, heroCatalog, time.GetUtcNow());
+            request.HeroId, request.Level, heroCatalog, now);
 
-        db.LedgerEntries.AddRange(levelUpHeroResult.LedgerChanges);
+        await db.LedgerEntries.AddRangeAsync(levelUpHeroResult.LedgerChanges, ct);
 
         var (result, wasIdempotentReplay) = (await IdempotencyHelpers.SaveDbCreated(
-            context, linkGenerator, httpContext,
+            now, context, linkGenerator, httpContext,
             LevelUpHeroResultDto.From(levelUpHeroResult),
             nameof(GetHeroRoute),
             new { playerId = player.Id, heroId = levelUpHeroResult.PlayerHero.HeroId },
@@ -810,11 +812,11 @@ public static class PlayerEndpoints
 
         foreach (var levelUpResult in results)
         {
-            db.LedgerEntries.AddRange(levelUpResult.LedgerChanges);
+            await db.LedgerEntries.AddRangeAsync(levelUpResult.LedgerChanges, ct);
         }
 
         var response = results.Select(LevelUpHeroResultDto.From).ToArray();
-        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(context, response, ct);
+        var (result, wasIdempotentReplay) = await IdempotencyHelpers.SaveDbOk(now, context, response, ct);
 
         if (!wasIdempotentReplay && playerFetch.Transaction is not null)
         {

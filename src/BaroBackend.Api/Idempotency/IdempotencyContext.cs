@@ -1,7 +1,11 @@
 using BaroBackend.Api.Metagame.EndpointDtos;
+using BaroBackend.Infrastructure.Configuration;
 using BaroBackend.Infrastructure.Persistence;
 
-namespace BaroBackend.Api;
+using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
+
+namespace BaroBackend.Api.Idempotency;
 
 public readonly struct IdempotencyContext<TRequestDto>
 {

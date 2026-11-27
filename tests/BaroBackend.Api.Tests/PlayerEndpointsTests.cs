@@ -4,6 +4,7 @@ using BaroBackend.Api.Metagame;
 using BaroBackend.Api.Metagame.EndpointDtos;
 using BaroBackend.Infrastructure.Persistence;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BaroBackend.Api.Tests;
@@ -221,14 +222,15 @@ public sealed class PlayerEndpointsTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BaroDbContext>();
 
-        var sum = db.LedgerEntries
+        var sum = await db.LedgerEntries
             .Where(e => e.PlayerId == player.Id)
-            .Select(e => e.Delta).Sum();
+            .Select(e => e.Delta)
+            .SumAsync();
         Assert.Equal(expected, sum);
 
-        var lastEntry = db.LedgerEntries
+        var lastEntry = await db.LedgerEntries
             .OrderBy(e => e.CreatedAt)
-            .LastOrDefault();
+            .LastOrDefaultAsync();
         Assert.Equal(expected, lastEntry?.BalanceAfter);
     }
 }

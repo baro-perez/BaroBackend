@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace BaroBackend.Infrastructure.Catalog;
 
-public class JsonResourceCatalog(IHeroCatalogProvider heroCatalogProvider, IOptions<CatalogOptions> catalogOptions)
+public class JsonResourceCatalog(IHeroCatalogProvider heroCatalogProvider, IOptions<CatalogOptions.Data> catalogOptions)
     : IResourceCatalogProvider
 {
     private static readonly JsonSerializerOptions ResourceDataSerializerOptions = new(JsonSerializerDefaults.Web);

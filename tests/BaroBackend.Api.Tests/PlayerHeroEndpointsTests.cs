@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using BaroBackend.Api.Metagame;
 using BaroBackend.Api.Metagame.EndpointDtos;
 using BaroBackend.Domain.Metagame;
-using BaroBackend.Domain.Metagame.Data;
 using BaroBackend.Domain.Metagame.Data.Catalog;
 using BaroBackend.Infrastructure.Catalog;
 using BaroBackend.Infrastructure.Persistence;
@@ -96,10 +95,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BaroDbContext>();
 
-        var ledgerChanges = db.LedgerEntries
+        var ledgerChanges = await db.LedgerEntries
             .Where(e => e.Reason == Player.GetLedgerReasonBuyUnlockHero(Hero1Id))
             .Where(e => e.PlayerId == player.Id)
-            .ToArray();
+            .ToArrayAsync();
         BaroBackend.Domain.Tests.TestUtils.VerifyBuyHeroLedger(cost, Hero1Id, ledgerChanges);
     }
 
@@ -142,10 +141,10 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BaroDbContext>();
 
-        var ledgerChanges = db.LedgerEntries
+        var ledgerChanges = await db.LedgerEntries
             .Where(e => e.Reason == Player.GetLedgerReasonBuyLevelUpHero(Hero1Id))
             .Where(e => e.PlayerId == player.Id)
-            .ToArray();
+            .ToArrayAsync();
         BaroBackend.Domain.Tests.TestUtils.VerifyBuyHeroLedger(cost, Hero1Id, ledgerChanges, currentLevel + 1);
     }
 
@@ -186,8 +185,8 @@ public sealed class PlayerHeroEndpointsTests(ApiFactory factory)
         var dbA = scopeA.ServiceProvider.GetRequiredService<BaroDbContext>();
         var dbB = scopeB.ServiceProvider.GetRequiredService<BaroDbContext>();
 
-        var playerA = dbA.Players.FirstOrDefault(p => p.Id == player.Id);
-        var playerB = dbB.Players.FirstOrDefault(p => p.Id == player.Id);
+        var playerA = await dbA.Players.FirstOrDefaultAsync(p => p.Id == player.Id);
+        var playerB = await dbB.Players.FirstOrDefaultAsync(p => p.Id == player.Id);
         Assert.NotNull(playerA);
         Assert.NotNull(playerB);
 

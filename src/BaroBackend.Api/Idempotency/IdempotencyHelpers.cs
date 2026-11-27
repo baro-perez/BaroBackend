@@ -4,11 +4,10 @@ using BaroBackend.Domain.Metagame;
 using BaroBackend.Infrastructure.Persistence.Configurations;
 
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 using Npgsql;
 
-namespace BaroBackend.Api;
+namespace BaroBackend.Api.Idempotency;
 
 public static class IdempotencyHelpers
 {
@@ -16,12 +15,14 @@ public static class IdempotencyHelpers
     public const string IdempotentKey = "Idempotent-Key";
 
     public static ProcessedOperation CreateOperation<TRequestDto, TResponseDto>(
+        DateTimeOffset now,
         IdempotencyContext<TRequestDto> context,
         int statusCode,
         TResponseDto? response,
         string? responseLocation = null)
     {
         return ProcessedOperation.Create(
+            now,
             context.IdempotencyKey,
             context.PlayerId,
             statusCode,
@@ -35,7 +36,7 @@ public static class IdempotencyHelpers
         ProcessedOperation newOp,
         CancellationToken ct)
     {
-        context.Db.ProcessedOperations.Add(newOp);
+        await context.Db.ProcessedOperations.AddAsync(newOp, ct);
 
         try
         {
@@ -57,16 +58,18 @@ public static class IdempotencyHelpers
     }
 
     public static async Task<(IResult Result, bool WasIdempotentReplay)> SaveDbOk<TRequestDto, TResponseDto>(
+        DateTimeOffset now,
         IdempotencyContext<TRequestDto> context,
         TResponseDto? response,
         CancellationToken ct)
     {
-        var op = CreateOperation(context, StatusCodes.Status200OK, response);
+        var op = CreateOperation(now, context, StatusCodes.Status200OK, response);
         var prevResult = await SaveDbCheckIdempotency(context, op, ct);
         return (prevResult ?? Results.Ok(response), prevResult != null);
     }
 
     public static async Task<(IResult Result, bool WasIdempotentReplay)> SaveDbCreated<TRequestDto, TResponseDto>(
+        DateTimeOffset now,
         IdempotencyContext<TRequestDto> context,
         LinkGenerator linkGenerator,
         HttpContext httpContext,
@@ -77,7 +80,7 @@ public static class IdempotencyHelpers
     {
         var responseLocation = linkGenerator.GetPathByName(
             httpContext, responseLocationName, responseLocationData);
-        var op = CreateOperation(context,
+        var op = CreateOperation(now, context,
             StatusCodes.Status201Created, response,
             responseLocation);
         var prevResult = await SaveDbCheckIdempotency(context, op, ct);
@@ -154,20 +157,5 @@ public static class IdempotencyHelpers
             context.OperationName,
             context.OperationParameters,
             context.Request);
-    }
-}
-
-public sealed class UpdateOperationFetchContext<TEntity>(
-    TEntity? player,
-    IResult? previousResult,
-    IDbContextTransaction? transaction) : IAsyncDisposable
-{
-    public TEntity Entity { get; } = player;
-    public IResult? PreviousResult { get; } = previousResult;
-    public IDbContextTransaction? Transaction { get; } = transaction;
-
-    public ValueTask DisposeAsync()
-    {
-        return Transaction?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }

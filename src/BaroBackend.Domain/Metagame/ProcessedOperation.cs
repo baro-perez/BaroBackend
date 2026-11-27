@@ -16,9 +16,10 @@ public sealed class ProcessedOperation
     public int StatusCode { get; private set; }
     public string ResponseBody { get; private set; } = null!;
     public string? ResponseLocation { get; private set; } = null;
-
+    public DateTimeOffset CreatedAt { get; set; }
 
     public static ProcessedOperation Create(
+        DateTimeOffset now,
         Guid id,
         Guid playerId,
         int statusCode,
@@ -29,6 +30,7 @@ public sealed class ProcessedOperation
         var responseBody = JsonSerializer.Serialize(responseDto);
         return new ProcessedOperation
         {
+            CreatedAt = now,
             Id = id,
             PlayerId = playerId,
             StatusCode = statusCode,
