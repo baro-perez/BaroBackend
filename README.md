@@ -46,3 +46,4 @@ This is a (maybe non-exhaustive) log of the technologies used in this project
 - Optimisitc concurrency for Player, tested
 - Duplicated operation concurrency system with idempotency keys and operation record
 - Implemented pessimistic concurrency with locks on the Player entity
+- Added a backgorund operation that cleans old ProcessedOperations from DB
